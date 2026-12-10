@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   Download,
+  FileText,
   History,
   Image as ImageIcon,
   MessageCircle,
@@ -128,11 +129,11 @@ export const LoanSummaryCard: React.FC<LoanSummaryCardProps> = ({
       if (res.savedToDevice) {
         onNotify?.(
           res.viaShareSheet
-            ? `Loan Ledger PDF Shared / Saved: ${res.location}`
-            : `Loan Ledger PDF saved to device: ${res.location}`
+            ? `Loan Statement PDF Shared / Saved: ${res.location}`
+            : `Loan Statement PDF saved to device: ${res.location}`
         );
       } else {
-        onNotify?.(`Loan Ledger PDF downloaded: ${res.filename}`);
+        onNotify?.(`Loan Ledger PDF statement downloaded: ${res.filename}`);
       }
     } finally {
       setIsExporting(false);
@@ -200,10 +201,11 @@ export const LoanSummaryCard: React.FC<LoanSummaryCardProps> = ({
             type="button"
             disabled={isExporting}
             onClick={handleSaveLoanPdf}
+            title="Export complete loan ledger history as a formatted PDF statement"
             className="no-print inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 transition-colors whitespace-nowrap"
           >
-            <Download className="h-3.5 w-3.5 text-teal-700" />
-            <span>Save PDF</span>
+            <FileText className="h-3.5 w-3.5 text-teal-700" />
+            <span>Export PDF Statement</span>
           </button>
 
           {showPrintToggle && (

@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { ArrowRight, Calendar, CheckCircle2, RotateCcw, Save } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  RotateCcw,
+  Save,
+  X,
+} from 'lucide-react';
 import type {
   AttendanceDay,
   DayType,
@@ -10,7 +18,6 @@ import {
   getCalendarDayInfo,
   getCurrentCalendarPeriodMeta,
   getDaysInSalaryMonth,
-  parsePeriodId,
 } from '../utils/calendarUtils';
 import { formatCurrency, formatHours } from '../utils/salaryMath';
 
@@ -49,7 +56,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   salaryConfig,
   attendance,
   summary,
-  savedPeriodIds = [],
   onUpdateDay,
   onReplaceAttendance,
   onSwitchPeriod,
@@ -61,6 +67,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [selectedPulseDay, setSelectedPulseDay] = useState<number | null>(null);
   const [rowFilter, setRowFilter] = useState<'all' | 'ot' | 'off'>('all');
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const todayMeta = getCurrentCalendarPeriodMeta();
   const salaryMonth = salaryConfig.salaryMonth || todayMeta.salaryMonth;
   const daysInMonth = getDaysInSalaryMonth(salaryMonth);
@@ -71,12 +78,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     ) >= 16;
   const isDailyWages = salaryConfig.employmentType === 'daily_wages';
   const isViewingTodayPeriod = salaryConfig.periodId === todayMeta.periodId;
-  const selectablePeriods = Array.from(
-    new Set([
-      ...(salaryConfig.periodId ? [salaryConfig.periodId] : []),
-      ...savedPeriodIds,
-    ])
-  );
 
   const scrollToDayRow = (dayNumber: number) => {
     setSelectedPulseDay(dayNumber);
@@ -137,29 +138,12 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     notifyPeriodSwitchResult(res);
   };
 
-  const handleSelectSavedPeriod = (periodId: string) => {
-    const parsed = parsePeriodId(periodId);
-    if (!parsed) return;
-    const res = onSwitchPeriod(parsed.salaryMonth, parsed.half, false);
-    notifyPeriodSwitchResult(res);
-  };
-
   const handleJumpToTodayPeriod = () => {
     const res = onSwitchPeriod(todayMeta.salaryMonth, todayMeta.half, false);
     notifyPeriodSwitchResult(res);
     if (!res?.restoredFromSaved && !res?.movedForward) {
       onNotify?.(`Switched to today's period (${todayMeta.periodId}).`);
     }
-  };
-
-  const fillRegularShiftAllWorking = () => {
-    onReplaceAttendance(
-      attendance.map((d) =>
-        d.dayType === 'working'
-          ? { ...d, inTime: '08:00', outTime: '17:00' }
-          : d
-      )
-    );
   };
 
   const resetAllTimes = () => {
@@ -174,6 +158,8 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         };
       })
     );
+    setShowClearConfirm(false);
+    onNotify?.('Cleared all time entries for this period.');
   };
 
   const applyOtPreset = (day: AttendanceDay, extraHoursAfter17: number) => {
@@ -207,26 +193,26 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   });
 
   return (
-    <div className="space-y-5">
-      {/* Calendar & Quick Actions Toolbar */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 space-y-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-        {/* Top Row: Month + Half-Month Switch + Saved Period Selector */}
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-2 min-w-0 lg:flex-1">
+    <div className="space-y-2.5 sm:space-y-3.5">
+      {/* Calendar & Quick Actions Toolbar (Slim Compact Bar) */}
+      <section className="rounded-xl border border-slate-200/90 bg-white px-2.5 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          {/* Month + Half-Month Switch */}
+          <div className="flex items-center gap-1.5 min-w-0">
             <input
               id="entry-month-picker"
               aria-label="Month"
               type="month"
               value={salaryMonth}
               onChange={(e) => handleMonthChange(e.target.value)}
-              className="min-h-[40px] flex-1 min-w-0 lg:max-w-[190px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-900 focus:border-teal-700 focus:bg-white focus:outline-none"
+              className="h-8 w-[124px] sm:w-[152px] rounded-lg border border-slate-200 bg-slate-50/80 px-2 font-mono text-[11px] font-semibold text-slate-800 focus:border-teal-700 focus:bg-white focus:outline-none"
             />
 
-            <div className="inline-flex shrink-0 items-center rounded-xl bg-slate-100 p-0.5">
+            <div className="inline-flex h-8 shrink-0 items-center rounded-lg bg-slate-100 p-0.5">
               <button
                 type="button"
                 onClick={() => switchDateRange('first')}
-                className={`min-h-[36px] rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`h-7 rounded-md px-2 text-[11px] font-semibold transition-colors whitespace-nowrap ${
                   !isSecondHalf
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -237,7 +223,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               <button
                 type="button"
                 onClick={() => switchDateRange('second')}
-                className={`min-h-[36px] rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`h-7 rounded-md px-2 text-[11px] font-semibold transition-colors whitespace-nowrap ${
                   isSecondHalf
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -246,115 +232,61 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                 16–{daysInMonth}
               </button>
             </div>
+
+            {!isViewingTodayPeriod && (
+              <button
+                type="button"
+                onClick={handleJumpToTodayPeriod}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors whitespace-nowrap"
+                title={`Jump back to current calendar period (${todayMeta.periodId})`}
+              >
+                <Calendar className="h-3 w-3 text-emerald-700" />
+                <span>Today</span>
+              </button>
+            )}
           </div>
 
-          {(selectablePeriods.length > 0 || !isViewingTodayPeriod) && (
-            <div className="flex items-center gap-2 min-w-0">
-              {selectablePeriods.length > 0 && (
-                <select
-                  aria-label="Switch Saved Period"
-                  value={salaryConfig.periodId || todayMeta.periodId}
-                  onChange={(e) => handleSelectSavedPeriod(e.target.value)}
-                  className="min-h-[40px] flex-1 min-w-0 lg:w-56 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-800 focus:border-teal-700 focus:bg-white focus:outline-none"
-                  title="Open any saved period to view its entries and salary slip"
-                >
-                  {selectablePeriods.map((pid) => (
-                    <option key={pid} value={pid}>
-                      {pid === todayMeta.periodId ? `${pid} (Current)` : pid}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              {!isViewingTodayPeriod && (
-                <button
-                  type="button"
-                  onClick={handleJumpToTodayPeriod}
-                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors whitespace-nowrap"
-                  title={`Jump back to current calendar period (${todayMeta.periodId})`}
-                >
-                  <Calendar className="h-3.5 w-3.5 text-emerald-700" />
-                  <span>Today ({todayMeta.shortLabel})</span>
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Bottom Row: Compact Action Grid */}
-        <div className="border-t border-slate-100 pt-2.5 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div className="grid grid-cols-2 gap-2 lg:flex lg:items-center">
-            <button
-              type="button"
-              onClick={fillRegularShiftAllWorking}
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 transition-colors whitespace-nowrap"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-              <span>Fill 08:00–17:00</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSave}
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors whitespace-nowrap"
-            >
-              <Save className="h-3.5 w-3.5 shrink-0 text-teal-400" />
-              <span>Save Times</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 lg:flex lg:items-center">
+          {/* Slim Action Controls */}
+          <div className="flex items-center gap-1.5 ml-auto shrink-0">
             <button
               type="button"
               onClick={onStartNextCycle}
-              className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-teal-200 bg-teal-50/70 px-2 py-1.5 text-[11px] sm:text-xs font-semibold text-teal-800 hover:bg-teal-100 transition-colors whitespace-nowrap"
+              className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-teal-200 bg-teal-50/80 px-2.5 text-[11px] font-semibold text-teal-800 hover:bg-teal-100 transition-colors whitespace-nowrap"
               title="Start next 15-day cycle and carry Remaining Loan into Total Loan"
             >
-              <span className="truncate">Next Cycle</span>
+              <span>Next Cycle</span>
               <ArrowRight className="h-3 w-3 shrink-0" />
             </button>
 
             <button
               type="button"
-              onClick={resetAllTimes}
-              className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+              onClick={() => setShowClearConfirm(true)}
+              className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-600 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 transition-colors whitespace-nowrap"
+              title="Clear all time entries for this period"
             >
               <RotateCcw className="h-3 w-3 shrink-0 text-slate-500" />
-              <span className="truncate">Clear Times</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onGoToSlip}
-              className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-teal-200 bg-teal-50/70 px-2 py-1.5 text-[11px] sm:text-xs font-semibold text-teal-800 hover:bg-teal-100 transition-colors whitespace-nowrap"
-            >
-              <Calendar className="h-3 w-3 shrink-0" />
-              <span className="truncate">Salary Slip</span>
+              <span>Clear</span>
             </button>
           </div>
         </div>
       </section>
 
       {saveFeedback && (
-        <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs font-semibold text-teal-900">
+        <div className="rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-900">
           {saveFeedback}
         </div>
       )}
 
-      {/* Interactive 15-Day Attendance Pulse Chart & Row Filter */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">
-              15-Day Attendance &amp; Overtime Pulse
+      {/* Interactive 15-Day Attendance Pulse Chart & Row Filter (Compact) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-2.5 sm:p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-xs sm:text-sm font-semibold text-slate-900 truncate">
+              15-Day Attendance Pulse
             </h2>
             {inspectedDay && inspectedCal ? (
-              <p className="mt-0.5 font-mono text-[11px] text-slate-600 tabular-nums">
+              <p className="font-mono text-[10px] sm:text-[11px] text-slate-500 tabular-nums truncate">
                 {inspectedCal.shortDate} ({inspectedCal.weekdayShort}) ·{' '}
-                <span className="capitalize font-sans font-semibold text-slate-800">
-                  {inspectedDay.dayType}
-                </span>{' '}
-                · {inspectedDay.inTime && inspectedDay.outTime ? `${inspectedDay.inTime}–${inspectedDay.outTime}` : 'No Punch'} ·{' '}
                 <strong className="text-teal-700">W {formatHours(inspectedCalc?.regularHours ?? 0)}h</strong> ·{' '}
                 <strong className="text-sky-700">L {formatHours(inspectedCalc?.leaveHours ?? 0)}h</strong> ·{' '}
                 <strong className="text-amber-700">OT {formatHours(inspectedCalc?.otHours ?? 0)}h</strong>
@@ -362,19 +294,19 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             ) : null}
           </div>
 
-          <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 self-start sm:self-auto">
+          <div className="inline-flex shrink-0 items-center rounded-lg bg-slate-100 p-0.5">
             {(
               [
                 { id: 'all', label: `All (${attendance.length})` },
-                { id: 'ot', label: 'OT Only' },
-                { id: 'off', label: 'Off / Leave' },
+                { id: 'ot', label: 'OT' },
+                { id: 'off', label: 'Off' },
               ] as const
             ).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setRowFilter(tab.id)}
-                className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`min-h-[28px] rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
                   rowFilter === tab.id
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -395,11 +327,11 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               return (c?.regularHours ?? 0) + (c?.leaveHours ?? 0) + (c?.otHours ?? 0);
             })
           );
-          const chartHeight = 92;
+          const chartHeight = 46;
           const baselineY = chartHeight - (8 / maxScaleHours) * chartHeight;
 
           return (
-            <div className="mt-4">
+            <div className="mt-2">
               <div className="relative">
                 {/* 8h Standard Shift Reference Line */}
                 <div
@@ -407,16 +339,16 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                   className="pointer-events-none absolute inset-x-0 flex items-center"
                 >
                   <div className="w-full border-t border-dashed border-slate-300" />
-                  <span className="ml-1.5 rounded bg-white px-1 font-mono text-[9px] font-semibold text-slate-400">
+                  <span className="ml-1 rounded bg-white px-0.5 font-mono text-[8px] font-semibold text-slate-400">
                     8h
                   </span>
                 </div>
 
                 <div
-                  className="grid gap-1.5 sm:gap-2 items-end pt-2"
+                  className="grid gap-1 sm:gap-1.5 items-end"
                   style={{
                     gridTemplateColumns: `repeat(${attendance.length}, minmax(0, 1fr))`,
-                    height: `${chartHeight + 24}px`,
+                    height: `${chartHeight + 16}px`,
                   }}
                 >
                   {attendance.map((day) => {
@@ -438,12 +370,12 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                         type="button"
                         onClick={() => scrollToDayRow(day.dayNumber)}
                         title={`Day ${day.dateLabel}: ${formatHours(wHrs)}h W, ${formatHours(lHrs)}h L, ${formatHours(otHrs)}h OT`}
-                        className={`group flex flex-col items-center justify-end h-full rounded-lg px-0.5 pb-0.5 transition-colors ${
+                        className={`group flex flex-col items-center justify-end h-full rounded-md px-0.5 transition-colors ${
                           isSelected ? 'bg-teal-50/90 ring-1 ring-teal-500/40' : 'hover:bg-slate-50'
                         }`}
                       >
                         <div
-                          className="flex w-full max-w-[18px] flex-col-reverse overflow-hidden rounded-t-md bg-slate-100"
+                          className="flex w-full max-w-[16px] flex-col-reverse overflow-hidden rounded-t bg-slate-100"
                           style={{ height: `${chartHeight}px` }}
                         >
                           {wH > 0 && (
@@ -469,7 +401,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                           )}
                         </div>
                         <span
-                          className={`mt-1 font-mono text-[10px] leading-none tabular-nums ${
+                          className={`mt-1 font-mono text-[9px] leading-none tabular-nums ${
                             isSelected
                               ? 'font-bold text-teal-800'
                               : 'font-medium text-slate-500'
@@ -483,26 +415,26 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                 </div>
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-sm bg-teal-600" />
+              <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 text-[10px] text-slate-500">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-sm bg-teal-600" />
                     Work
                   </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-sm bg-sky-500" />
-                    Sick Leave
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-sm bg-sky-500" />
+                    Leave
                   </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-sm bg-amber-500" />
-                    Overtime
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-sm bg-amber-500" />
+                    OT
                   </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-sm bg-rose-500" />
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-sm bg-rose-500" />
                     Absent
                   </span>
                 </div>
-                <span>Tap any bar to jump to day row</span>
+                <span className="hidden sm:inline">Tap any bar to jump to day row</span>
               </div>
             </div>
           );
@@ -784,6 +716,67 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         <div className="flex items-center gap-2 rounded-xl border border-teal-300 bg-teal-50 px-4 py-3 text-xs font-semibold text-teal-900">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" />
           <span>{saveFeedback}</span>
+        </div>
+      )}
+
+      {showClearConfirm && (
+        <div
+          className="no-print fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 p-4"
+          onClick={() => setShowClearConfirm(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="clear-times-title"
+            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 id="clear-times-title" className="text-sm font-bold text-slate-900">
+                    Clear All Time Entries?
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Period {salaryConfig.periodId || salaryMonth}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowClearConfirm(false)}
+                aria-label="Cancel clearing times"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="text-xs leading-relaxed text-slate-600">
+              All entered Time In / Time Out hours and leave or absent statuses for this 15-day period will be reset. You can still undo by reloading before saving.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowClearConfirm(false)}
+                className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={resetAllTimes}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition-colors"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Yes, Clear Times</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

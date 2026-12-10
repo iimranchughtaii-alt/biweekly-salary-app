@@ -106,7 +106,27 @@ export function buildLoanSummary(
     });
   }
 
-  // 2. Overlay persisted workspace loanHistory entries (more authoritative than slip snapshots)
+  // 1b. Overlay saved periodRecords snapshots so closed cycles with loan data are always included
+  for (const snap of Object.values(workspace.periodRecords || {})) {
+    const periodKey = (snap.periodId || snap.salaryConfig?.periodId || '').trim();
+    if (!periodKey || !snap.salaryConfig) continue;
+    const totalLoan = round2(Math.max(0, Number(snap.salaryConfig.totalLoan) || 0));
+    const loanDeduction = round2(Math.max(0, Number(snap.salaryConfig.loanDeduction) || 0));
+    if (totalLoan <= 0 && loanDeduction <= 0) continue;
+
+    byPeriod.set(periodKey, {
+      periodId: periodKey,
+      salaryMonth: snap.salaryMonth || snap.salaryConfig.salaryMonth,
+      totalLoan,
+      loanDeduction,
+      remainingLoan: round2(Math.max(0, totalLoan - loanDeduction)),
+      recordedAt: snap.savedAt || workspace.updatedAt || new Date().toISOString(),
+      source: 'saved',
+      isCurrent: false,
+    });
+  }
+
+  // 2. Overlay persisted workspace loanHistory entries (more authoritative than slip/period snapshots)
   for (const item of workspace.loanHistory || []) {
     const periodKey = (item.periodId || '').trim();
     if (!periodKey) continue;

@@ -2,8 +2,11 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const rootDirPath = path.dirname(fileURLToPath(import.meta.url));
 
 function collectProjectFiles(rootDir: string) {
   const entries: { path: string; content: string; encoding: 'utf-8' | 'base64' }[] = [];
@@ -68,7 +71,7 @@ function projectFilesVirtualModulePlugin(): Plugin {
     },
     load(id) {
       if (id === resolvedId) {
-        const files = collectProjectFiles(__dirname);
+        const files = collectProjectFiles(rootDirPath);
         return `export default ${JSON.stringify(files)};`;
       }
       return null;
@@ -113,7 +116,7 @@ function disabledHmrGuardPlugin(): Plugin {
 }
 
 export default defineConfig(() => {
-  const pkgJsonPath = path.resolve(__dirname, 'package.json');
+  const pkgJsonPath = path.resolve(rootDirPath, 'package.json');
   const pkgVersion = fs.existsSync(pkgJsonPath)
     ? (JSON.parse(fs.readFileSync(pkgJsonPath, 'utf-8')) as { version?: string }).version || '1.0.0'
     : '1.0.0';
@@ -212,8 +215,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(rootDirPath, 'dist');
+          const srcAssets = path.resolve(rootDirPath, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
@@ -223,8 +226,23 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': rootDirPath,
       },
+      dedupe: ['react', 'react-dom'],
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'lucide-react',
+        'jspdf',
+        '@capacitor/core',
+        '@capacitor/filesystem',
+        '@capacitor/share',
+      ],
     },
     build: {
       target: 'es2020',
