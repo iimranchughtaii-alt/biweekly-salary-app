@@ -11,7 +11,7 @@ export interface DeviceSaveResult {
 
 export interface WhatsAppShareResult {
   shared: boolean;
-  method: 'native-share' | 'web-share' | 'whatsapp-link' | 'cancelled';
+  method: 'native-share' | 'web-share' | 'downloaded' | 'whatsapp-link' | 'cancelled';
 }
 
 export function stripDataUrlPrefix(dataUrl: string): string {
@@ -85,7 +85,7 @@ export async function saveFileToDevice(options: {
       await Share.share({
         title: filename,
         files: [cacheRes.uri],
-        dialogTitle: 'Save Salary Slip',
+        dialogTitle: 'Save File',
       });
       return {
         savedToDevice: true,
@@ -108,10 +108,19 @@ export async function shareSlipToWhatsApp(options: {
   blob: Blob;
   base64Data: string;
   mimeType: string;
-  title: string;
-  text: string;
+  title?: string;
+  text?: string;
+  imageOnly?: boolean;
 }): Promise<WhatsAppShareResult> {
-  const { filename, blob, base64Data, mimeType, title, text } = options;
+  const {
+    filename,
+    blob,
+    base64Data,
+    mimeType,
+    title,
+    text = '',
+    imageOnly = false,
+  } = options;
 
   if (Capacitor.isNativePlatform()) {
     const cacheRes = await Filesystem.writeFile({
@@ -122,17 +131,28 @@ export async function shareSlipToWhatsApp(options: {
     });
 
     try {
-      await Share.share({
-        title,
-        text,
-        files: [cacheRes.uri],
-        dialogTitle: 'Share Salary Slip to WhatsApp',
-      });
+      await Share.share(
+        imageOnly
+          ? {
+              files: [cacheRes.uri],
+              dialogTitle: 'Share Salary Slip to WhatsApp',
+            }
+          : {
+              title,
+              text,
+              files: [cacheRes.uri],
+              dialogTitle: 'Share Salary Slip to WhatsApp',
+            }
+      );
       return { shared: true, method: 'native-share' };
     } catch (err) {
       const msg = err instanceof Error ? err.message.toLowerCase() : '';
       if (msg.includes('cancel') || msg.includes('abort')) {
         return { shared: false, method: 'cancelled' };
+      }
+      if (imageOnly || !text) {
+        await saveFileToDevice({ filename, blob, base64Data });
+        return { shared: true, method: 'downloaded' };
       }
       openWhatsAppLink(text);
       return { shared: true, method: 'whatsapp-link' };
@@ -144,27 +164,30 @@ export async function shareSlipToWhatsApp(options: {
     canShare?: (data: ShareData) => boolean;
   };
 
+  const webShareData: ShareData = imageOnly
+    ? { files: [file] }
+    : { title, text, files: [file] };
+
   if (
     typeof nav.share === 'function' &&
     (!nav.canShare || nav.canShare({ files: [file] }))
   ) {
     try {
-      await nav.share({
-        title,
-        text,
-        files: [file],
-      });
+      await nav.share(webShareData);
       return { shared: true, method: 'web-share' };
     } catch (err) {
       const name = err instanceof Error ? err.name : '';
       if (name === 'AbortError') {
         return { shared: false, method: 'cancelled' };
       }
-      // Fall through to direct WhatsApp link + download when Web Share is blocked (e.g. iframe)
+      // Fall through when Web Share is blocked (e.g. iframe)
     }
   }
 
   triggerWebBlobDownload(blob, filename);
+  if (imageOnly || !text) {
+    return { shared: true, method: 'downloaded' };
+  }
   openWhatsAppLink(text);
   return { shared: true, method: 'whatsapp-link' };
 }

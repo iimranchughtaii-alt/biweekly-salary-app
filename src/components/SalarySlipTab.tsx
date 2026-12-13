@@ -24,11 +24,9 @@ import {
   parsePeriodId,
 } from '../utils/calendarUtils';
 import {
-  buildWhatsAppSlipText,
   downloadSalarySlipJpg,
   shareSalarySlipJpg,
 } from '../utils/jpgGenerator';
-import { openWhatsAppLink } from '../utils/nativeFileHelper';
 import { formatCurrency, formatHours } from '../utils/salaryMath';
 import { LoanSummaryCard } from './LoanSummaryCard';
 
@@ -129,9 +127,9 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
       setJpgPreview({ dataUrl: res.dataUrl, filename: res.filename });
       onSaveToHistory();
       if (res.method === 'native-share' || res.method === 'web-share') {
-        showFeedback(`Share sheet opened for WhatsApp (${res.filename}).`);
-      } else if (res.method === 'whatsapp-link') {
-        showFeedback(`Opening WhatsApp with Slip summary & ${res.filename} downloaded.`);
+        showFeedback(`Share sheet opened — select WhatsApp to send ${res.filename}.`);
+      } else if (res.method === 'downloaded') {
+        showFeedback(`Salary Slip JPG saved (${res.filename}) — share it directly in WhatsApp.`);
       }
     } finally {
       setIsExporting(false);
@@ -425,16 +423,6 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
               >
                 <Share2 className="h-3.5 w-3.5" />
                 <span>Share to WhatsApp</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  openWhatsAppLink(buildWhatsAppSlipText(employee, salaryConfig, summary))
-                }
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-              >
-                <MessageCircle className="h-3.5 w-3.5" />
-                <span>WhatsApp Text</span>
               </button>
               <a
                 href={jpgPreview.dataUrl}

@@ -22,7 +22,10 @@ import {
 import { AttendanceTab } from './components/AttendanceTab';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
-import { usePayrollStorage } from './hooks/usePayrollStorage';
+import {
+  isValidBackupJson,
+  usePayrollStorage,
+} from './hooks/usePayrollStorage';
 import { calculatePayrollSummary, formatCurrency } from './utils/salaryMath';
 
 const CalculatorTab = lazy(() =>
@@ -479,11 +482,19 @@ export default function App() {
               onDeleteLoanHistory={deleteLoanHistoryEntry}
               onExportBackup={exportBackupJson}
               onImportBackup={(json) => {
-                if (isDirtyRef.current) {
-                  setPendingAction(() => () => importBackupJson(json));
-                  return false;
+                if (!isValidBackupJson(json)) {
+                  return 'invalid';
                 }
-                return importBackupJson(json);
+                if (isDirtyRef.current) {
+                  setPendingAction(() => () => {
+                    const ok = importBackupJson(json);
+                    if (ok) {
+                      notify('Offline backup restored.');
+                    }
+                  });
+                  return 'pending';
+                }
+                return importBackupJson(json) ? 'imported' : 'invalid';
               }}
               onGoToAttendance={() => runGuardedAction(() => setActiveTab('attendance'))}
               onGoToSlip={() => runGuardedAction(() => setActiveTab('slip'))}

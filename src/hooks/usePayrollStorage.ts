@@ -17,6 +17,7 @@ import {
   parseSalaryMonth,
 } from '../utils/calendarUtils';
 import { getPeriodSortKey, upsertLoanHistoryList } from '../utils/loanLedger';
+import { saveFileToDevice, type DeviceSaveResult } from '../utils/nativeFileHelper';
 import { calculatePayrollSummary } from '../utils/salaryMath';
 
 const STORAGE_KEY_WORKSPACES = 'salarycalc_workspaces_v1';
@@ -247,6 +248,125 @@ export function getSavedPeriodIdsForWorkspace(
   return Array.from(ids).sort(
     (a, b) => getPeriodSortKey(b) - getPeriodSortKey(a)
   );
+}
+
+function parseBackupPayload(jsonText: string): {
+  workspaces: EmployeeWorkspace[];
+  savedSlips: SavedSlipRecord[] | null;
+} | null {
+  try {
+    const clean = (jsonText || '').replace(/^\uFEFF/, '').trim();
+    if (!clean) return null;
+    const rawParsed = JSON.parse(clean) as unknown;
+
+    let rawWorkspaces: unknown[] = [];
+    let rawSlips: SavedSlipRecord[] | null = null;
+
+    if (Array.isArray(rawParsed)) {
+      rawWorkspaces = rawParsed;
+    } else if (rawParsed && typeof rawParsed === 'object') {
+      const obj = rawParsed as Record<string, unknown>;
+      if (Array.isArray(obj.workspaces)) {
+        rawWorkspaces = obj.workspaces;
+      } else if (obj.employee && obj.salaryConfig) {
+        rawWorkspaces = [obj];
+      }
+      if (Array.isArray(obj.savedSlips)) {
+        rawSlips = obj.savedSlips as SavedSlipRecord[];
+      }
+    } else {
+      return null;
+    }
+
+    const fallbackMeta = getCurrentCalendarPeriodMeta();
+    const seed = createSeedWorkspace();
+
+    const normalizedWorkspaces: EmployeeWorkspace[] = rawWorkspaces
+      .filter((item): item is Record<string, unknown> => {
+        if (!item || typeof item !== 'object') return false;
+        const w = item as Record<string, unknown>;
+        return Boolean(
+          (w.employee && typeof w.employee === 'object') ||
+            (w.salaryConfig && typeof w.salaryConfig === 'object') ||
+            Array.isArray(w.attendance)
+        );
+      })
+      .map((rawW, idx) => {
+        const emp =
+          rawW.employee && typeof rawW.employee === 'object'
+            ? (rawW.employee as Partial<EmployeeDetails>)
+            : {};
+        const cfg =
+          rawW.salaryConfig && typeof rawW.salaryConfig === 'object'
+            ? (rawW.salaryConfig as Partial<SalaryAndLoanConfig>)
+            : {};
+        const salaryMonth = cfg.salaryMonth || fallbackMeta.salaryMonth;
+        const periodId = cfg.periodId || fallbackMeta.periodId;
+        const attendance: AttendanceDay[] = Array.isArray(rawW.attendance)
+          ? (rawW.attendance as AttendanceDay[]).map((d) => ({ ...d }))
+          : createDefault15Days();
+        const loanHistory: LoanHistoryEntry[] = Array.isArray(rawW.loanHistory)
+          ? (rawW.loanHistory as LoanHistoryEntry[]).map((h) => ({ ...h }))
+          : [];
+        const periodRecords =
+          rawW.periodRecords && typeof rawW.periodRecords === 'object'
+            ? clonePeriodRecords(
+                rawW.periodRecords as Record<string, PeriodSnapshot>
+              )
+            : {};
+
+        return {
+          ...seed,
+          employee: {
+            ...seed.employee,
+            ...emp,
+            id: emp.id || `emp-restored-${Date.now()}-${idx}`,
+            payGroup: emp.payGroup || 'Accounts / Finance',
+            userId: emp.userId || 'nadeem',
+          },
+          salaryConfig: {
+            ...seed.salaryConfig,
+            ...cfg,
+            periodId,
+            salaryMonth,
+            daysInMonth: getDaysInSalaryMonth(salaryMonth),
+            foodAllowanceRate: Number.isFinite(Number(cfg.foodAllowanceRate))
+              ? Number(cfg.foodAllowanceRate)
+              : 80,
+          },
+          attendance,
+          loanHistory,
+          periodRecords,
+          lastAutoSyncedPeriodId:
+            typeof rawW.lastAutoSyncedPeriodId === 'string' &&
+            rawW.lastAutoSyncedPeriodId
+              ? rawW.lastAutoSyncedPeriodId
+              : periodId,
+          updatedAt:
+            typeof rawW.updatedAt === 'string' && rawW.updatedAt
+              ? rawW.updatedAt
+              : new Date().toISOString(),
+        };
+      });
+
+    if (
+      normalizedWorkspaces.length === 0 &&
+      (!rawSlips || rawSlips.length === 0)
+    ) {
+      return null;
+    }
+
+    return {
+      workspaces: normalizedWorkspaces,
+      savedSlips: rawSlips,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function isValidBackupJson(jsonText: string): boolean {
+  return parseBackupPayload(jsonText) !== null;
 }
 
 export function usePayrollStorage() {
@@ -916,37 +1036,32 @@ export function usePayrollStorage() {
     setSavedSlips((prev) => prev.filter((s) => s.id !== slipId));
   };
 
-  const exportBackupJson = () => {
+  const exportBackupJson = async (): Promise<DeviceSaveResult> => {
     const payload = {
       exportedAt: new Date().toISOString(),
-      workspaces: savedWorkspaces,
+      workspaces: cloneWorkspaces(workspaces),
       savedSlips,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    const jsonString = JSON.stringify(payload, null, 2);
+    const filename = `salarycalc_offline_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    const blob = new Blob([jsonString], {
       type: 'application/json',
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `salarycalc_offline_backup_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const bytes = new TextEncoder().encode(jsonString);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    const base64Data = btoa(binary);
+    return saveFileToDevice({ filename, blob, base64Data });
   };
 
   const importBackupJson = (jsonText: string): boolean => {
+    const parsed = parseBackupPayload(jsonText);
+    if (!parsed) return false;
     try {
-      const parsed = JSON.parse(jsonText);
-      const fallbackMonth = getCurrentCalendarPeriodMeta().salaryMonth;
-      if (Array.isArray(parsed.workspaces) && parsed.workspaces.length > 0) {
-        const committed = cloneWorkspaces(parsed.workspaces).map((w) => ({
-          ...w,
-          salaryConfig: {
-            ...w.salaryConfig,
-            daysInMonth: getDaysInSalaryMonth(
-              w.salaryConfig.salaryMonth || fallbackMonth
-            ),
-          },
-        }));
+      if (parsed.workspaces.length > 0) {
+        const committed = cloneWorkspaces(parsed.workspaces);
         const firstId = committed[0].employee.id;
         setWorkspaces(committed);
         setSavedWorkspaces(committed);
@@ -956,8 +1071,9 @@ export function usePayrollStorage() {
         localStorage.setItem(STORAGE_KEY_WORKSPACES, JSON.stringify(committed));
         localStorage.setItem(STORAGE_KEY_ACTIVE_ID, JSON.stringify(firstId));
       }
-      if (Array.isArray(parsed.savedSlips)) {
+      if (parsed.savedSlips !== null) {
         setSavedSlips(parsed.savedSlips);
+        localStorage.setItem(STORAGE_KEY_SLIPS, JSON.stringify(parsed.savedSlips));
       }
       return true;
     } catch {

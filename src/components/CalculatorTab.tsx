@@ -32,6 +32,7 @@ import {
   getDaysInSalaryMonth,
 } from '../utils/calendarUtils';
 import { buildLoanSummary } from '../utils/loanLedger';
+import type { DeviceSaveResult } from '../utils/nativeFileHelper';
 import { formatCurrency, formatHours } from '../utils/salaryMath';
 import { LoanSummaryCard } from './LoanSummaryCard';
 
@@ -63,8 +64,8 @@ interface CalculatorTabProps {
     loanDeduction: number;
   }) => void;
   onDeleteLoanHistory: (periodId: string) => void;
-  onExportBackup: () => void;
-  onImportBackup: (json: string) => boolean;
+  onExportBackup: () => Promise<DeviceSaveResult> | DeviceSaveResult | void;
+  onImportBackup: (json: string) => 'imported' | 'pending' | 'invalid';
   onGoToAttendance: () => void;
   onGoToSlip: () => void;
   onNotify?: (message: string) => void;
@@ -128,6 +129,8 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
   const { employee, salaryConfig } = activeWorkspace;
   const [activeWindow, setActiveWindow] = useState<SettingsWindowKey | null>(null);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [showPasteBackup, setShowPasteBackup] = useState(false);
+  const [pastedBackupJson, setPastedBackupJson] = useState('');
   const [activeSlice, setActiveSlice] = useState<'base' | 'ot' | 'allw' | 'ded' | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -178,20 +181,68 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
     onUpdateSalaryConfig({ [field]: Number.isFinite(num) ? num : 0 });
   };
 
-  const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = typeof reader.result === 'string' ? reader.result : '';
-      const ok = onImportBackup(text);
-      const msg = ok ? 'Offline backup restored.' : 'Invalid backup JSON file.';
+  const applyBackupJsonText = (rawText: string) => {
+    const status = onImportBackup(rawText);
+    const msg =
+      status === 'imported'
+        ? 'Offline backup restored.'
+        : status === 'pending'
+          ? 'Confirm Save or Discard above to finish restoring backup.'
+          : 'Invalid backup JSON file.';
+    if (status === 'imported') {
+      setPastedBackupJson('');
+      setShowPasteBackup(false);
+    }
+    setBackupMessage(msg);
+    onNotify?.(msg);
+    setTimeout(() => setBackupMessage(null), 4000);
+  };
+
+  const handleExportBackup = async () => {
+    try {
+      const res = await onExportBackup();
+      const msg =
+        res && res.savedToDevice
+          ? res.viaShareSheet
+            ? `Backup shared / saved (${res.location}).`
+            : `Backup saved to ${res.location}.`
+          : 'Backup JSON downloaded.';
+      setBackupMessage(msg);
+      onNotify?.(msg);
+      setTimeout(() => setBackupMessage(null), 4000);
+    } catch {
+      const msg = 'Could not export backup JSON.';
       setBackupMessage(msg);
       onNotify?.(msg);
       setTimeout(() => setBackupMessage(null), 3500);
-    };
-    reader.readAsText(file);
-    e.target.value = '';
+    }
+  };
+
+  const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      let text = '';
+      if (typeof file.text === 'function') {
+        text = await file.text();
+      } else {
+        text = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () =>
+            resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = () => reject(new Error('File read failed'));
+          reader.readAsText(file);
+        });
+      }
+      applyBackupJsonText(text);
+    } catch {
+      const msg = 'Could not read selected file. Try pasting JSON text instead.';
+      setBackupMessage(msg);
+      onNotify?.(msg);
+      setTimeout(() => setBackupMessage(null), 4000);
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleSave = (closeAfter = false) => {
@@ -1690,29 +1741,62 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <button
                         type="button"
-                        onClick={onExportBackup}
+                        onClick={handleExportBackup}
                         className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
                       >
                         <Download className="h-4 w-4 text-teal-700" />
                         <span>Download Backup JSON</span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
+                      <label
+                        htmlFor="backup-restore-file-input"
+                        className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
                       >
                         <Upload className="h-4 w-4 text-sky-700" />
                         <span>Restore from JSON</span>
-                      </button>
+                      </label>
 
                       <input
+                        id="backup-restore-file-input"
                         ref={fileInputRef}
                         type="file"
-                        accept="application/json"
+                        accept=".json,.txt,application/json,text/json,text/plain,application/octet-stream,*/*"
                         onChange={handleFileImport}
-                        className="hidden"
+                        className="sr-only"
                       />
+                    </div>
+
+                    <div className="pt-1 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setShowPasteBackup((v) => !v)}
+                        className="text-[11px] font-semibold text-sky-700 hover:text-sky-800 hover:underline underline-offset-4"
+                      >
+                        {showPasteBackup
+                          ? 'Hide Paste Backup JSON'
+                          : 'File not selectable on phone? Paste Backup JSON instead'}
+                      </button>
+
+                      {showPasteBackup && (
+                        <div className="mt-2.5 space-y-2">
+                          <textarea
+                            rows={4}
+                            value={pastedBackupJson}
+                            onChange={(e) => setPastedBackupJson(e.target.value)}
+                            placeholder="Open your downloaded .json backup file, copy all text, paste it here, and tap Restore Pasted JSON..."
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] text-slate-800 focus:border-teal-700 focus:bg-white focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={!pastedBackupJson.trim()}
+                            onClick={() => applyBackupJsonText(pastedBackupJson)}
+                            className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-800 disabled:opacity-50 transition-colors"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            <span>Restore Pasted JSON</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

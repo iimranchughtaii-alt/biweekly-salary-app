@@ -692,14 +692,12 @@ export async function shareSalarySlipJpg(
     summary
   );
 
-  const text = buildWhatsAppSlipText(employee, config, summary);
   const res = await shareSlipToWhatsApp({
     filename,
     blob,
     base64Data: stripDataUrlPrefix(dataUrl),
     mimeType: 'image/jpeg',
-    title: `Salary Slip - ${employee.name || employee.employeeId || 'Employee'}`,
-    text,
+    imageOnly: true,
   });
 
   return {
