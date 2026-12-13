@@ -519,6 +519,11 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                           <span className="text-teal-700">
                             OT: <strong>{formatHours(calc?.otHours ?? 0)}h</strong>
                           </span>
+                          {calc?.foodAllowanceEligible && summary.foodAllowanceRate > 0 && (
+                            <span className="text-emerald-700 font-semibold">
+                              +Food {summary.foodAllowanceRate}
+                            </span>
+                          )}
                         </>
                       )}
                     </div>
@@ -657,6 +662,11 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                         <span className="font-semibold text-teal-700">
                           {formatHours(calc?.otHours ?? 0)}h OT
                         </span>
+                        {calc?.foodAllowanceEligible && summary.foodAllowanceRate > 0 && (
+                          <div className="text-[10px] font-semibold text-emerald-700">
+                            + Food PKR {summary.foodAllowanceRate}
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="text-xs">
@@ -673,6 +683,11 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                         >
                           {formatHours(calc?.otHours ?? 0)}h OT
                         </span>
+                        {calc?.foodAllowanceEligible && summary.foodAllowanceRate > 0 && (
+                          <div className="text-[10px] font-semibold text-emerald-700">
+                            + Food PKR {summary.foodAllowanceRate}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -688,6 +703,11 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
       <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-xs text-slate-600 font-mono tabular-nums">
           Total: <strong className="text-slate-900">{formatHours(summary.totalHours)} hrs</strong> ({formatHours(summary.totalRegularHours)}h W + {formatHours(summary.totalLeaveHours)}h L + {formatHours(summary.totalOtHours)}h OT)
+          {summary.foodAllowanceDays > 0 && (
+            <span className="ml-1.5 font-semibold text-emerald-700">
+              · Food: {summary.foodAllowanceDays}d (PKR {formatCurrency(summary.foodAllowancePay)})
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <button

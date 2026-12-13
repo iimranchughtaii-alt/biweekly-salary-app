@@ -702,7 +702,16 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                     - PKR {formatCurrency(summary.totalDeductions)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
+                <div className="flex items-center justify-between text-xs text-emerald-800 border-t border-slate-100 pt-2">
+                  <span>
+                    Food Allw. (Slip Only · {summary.foodAllowanceDays}d × PKR{' '}
+                    {formatCurrency(summary.foodAllowanceRate)})
+                  </span>
+                  <span className="font-mono font-semibold tabular-nums">
+                    PKR {formatCurrency(summary.foodAllowancePay)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-slate-500 pt-0.5">
                   <span>Remaining Loan After Deduction</span>
                   <span className="font-mono font-medium text-slate-700 tabular-nums">
                     PKR {formatCurrency(summary.remainingLoan)}
@@ -1200,7 +1209,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                           onUpdateSalaryConfig({
                             employmentType: 'daily_wages',
                             dailyWageRate:
-                              salaryConfig.dailyWageRate !== undefined
+                              (salaryConfig.dailyWageRate ?? 0) > 0
                                 ? salaryConfig.dailyWageRate
                                 : fallbackDaily,
                           });
@@ -1344,6 +1353,33 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                       placeholder="6400"
                       className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold text-slate-900 tabular-nums focus:border-teal-700 focus:bg-white focus:outline-none"
                     />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                      Food Allowance / Day (PKR · Duty ≥ 9h 50m excl. 1h break)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="10"
+                      value={
+                        salaryConfig.foodAllowanceRate !== undefined
+                          ? salaryConfig.foodAllowanceRate === 0
+                            ? ''
+                            : salaryConfig.foodAllowanceRate
+                          : 80
+                      }
+                      onChange={(e) =>
+                        handleNumberChange('foodAllowanceRate', e.target.value)
+                      }
+                      placeholder="80"
+                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold text-slate-900 tabular-nums focus:border-teal-700 focus:bg-white focus:outline-none"
+                    />
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Counts PKR{' '}
+                      {formatCurrency(summary.foodAllowanceRate)} for every punched duty day with at least 9 hours 50 minutes of worked duty excluding the 1-hour break, shown separately on the slip without adding to Net Salary (currently {summary.foodAllowanceDays} qualifying day{summary.foodAllowanceDays === 1 ? '' : 's'}).
+                    </p>
                   </div>
 
                   {/* Live Hourly Rate & Overtime Comparison Bar */}

@@ -161,6 +161,7 @@ export function createSeedWorkspace(): EmployeeWorkspace {
       monthlySalary: 0,
       daysInMonth: meta.daysInMonth,
       allowances: 0,
+      foodAllowanceRate: 80,
       totalLoan: 0,
       loanDeduction: 0,
       advanceDeduction: 0,
@@ -203,6 +204,7 @@ export function createBlankWorkspace(index: number): EmployeeWorkspace {
       monthlySalary: 0,
       daysInMonth: meta.daysInMonth,
       allowances: 0,
+      foodAllowanceRate: 80,
       totalLoan: 0,
       loanDeduction: 0,
       advanceDeduction: 0,
@@ -641,10 +643,25 @@ export function usePayrollStorage() {
         // 2. Restore from saved PeriodSnapshot or SavedSlipRecord if available
         const snap = updatedRecords[nextPeriodId];
         if (snap) {
+          const snapHasPay =
+            (snap.salaryConfig.monthlySalary || 0) > 0 ||
+            (snap.salaryConfig.dailyWageRate || 0) > 0;
+          const activeHasPay =
+            (w.salaryConfig.monthlySalary || 0) > 0 ||
+            (w.salaryConfig.dailyWageRate || 0) > 0;
           return {
             ...w,
             salaryConfig: {
               ...snap.salaryConfig,
+              ...(!snapHasPay && activeHasPay
+                ? {
+                    employmentType: w.salaryConfig.employmentType,
+                    monthlySalary: w.salaryConfig.monthlySalary,
+                    dailyWageRate: w.salaryConfig.dailyWageRate,
+                    allowances: w.salaryConfig.allowances,
+                    foodAllowanceRate: w.salaryConfig.foodAllowanceRate,
+                  }
+                : {}),
               salaryMonth: targetMonth,
               daysInMonth: autoDays,
               periodId: nextPeriodId,

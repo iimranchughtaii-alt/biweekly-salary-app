@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   BookmarkCheck,
   Calendar,
   CheckCircle2,
@@ -7,6 +8,7 @@ import {
   Image as ImageIcon,
   MessageCircle,
   Printer,
+  Settings,
   Share2,
   Trash2,
   User,
@@ -50,6 +52,7 @@ interface SalarySlipTabProps {
   } | null;
   onSaveToHistory: () => void;
   onDeleteSavedSlip: (id: string) => void;
+  onGoToSettings?: () => void;
   onNotify?: (message: string) => void;
 }
 
@@ -64,6 +67,7 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
   onSwitchPeriod,
   onSaveToHistory,
   onDeleteSavedSlip,
+  onGoToSettings,
   onNotify,
 }) => {
   const { employee, salaryConfig, attendance } = workspace;
@@ -372,6 +376,29 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
         </div>
       </section>
 
+      {summary.basicSalary <= 0 && (
+        <div className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          <div className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+            <span>
+              {isDailyWages
+                ? 'Per Day Salary is set to 0 — set Daily Wage Rate in Settings so Work/OT pay calculates on this slip.'
+                : 'Basic Salary is set to 0 — set Basic Salary in Settings so Regular Pay, OT Pay, and Gross Salary calculate on this slip.'}
+            </span>
+          </div>
+          {onGoToSettings && (
+            <button
+              type="button"
+              onClick={onGoToSettings}
+              className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              <Settings className="h-3.5 w-3.5 text-teal-400" />
+              <span>Open Settings</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {downloadFeedback && (
         <div className="no-print flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" />
@@ -655,6 +682,22 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
             </div>
           </div>
 
+          {/* Food Allowance Row (Counted Days >= 9h 50m Duty & PKR Amount) */}
+          <div className="mt-2.5 flex items-baseline gap-6 text-xs">
+            <div className="flex w-[48%] items-baseline gap-1.5 min-w-0">
+              <span className="shrink-0 font-bold text-slate-950">Food Allw. Days:</span>
+              <span className="flex-1 border-b border-slate-800 pb-0.5 pr-1 text-right font-mono font-semibold text-slate-950 tabular-nums">
+                {summary.foodAllowanceDays ?? 0} Day{(summary.foodAllowanceDays ?? 0) === 1 ? '' : 's'}
+              </span>
+            </div>
+            <div className="flex w-[52%] items-baseline gap-1.5 min-w-0">
+              <span className="shrink-0 font-bold text-slate-950">Food Allw. (PKR):</span>
+              <span className="flex-1 border-b border-slate-800 pb-0.5 pr-1 text-right font-mono font-semibold text-slate-950 tabular-nums">
+                {formatCurrency(summary.foodAllowancePay ?? 0)}
+              </span>
+            </div>
+          </div>
+
           {/* Bank Account Row (Shown only for Bank Transfer; Payment Mode: CASH hidden on slip) */}
           {employee.bankAccountEnabled !== false && (
             <div className="mt-2.5 flex items-baseline text-xs">
@@ -705,13 +748,13 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
 
           {/* Exact 2-Band 16-Slot Attendance Detail Table (01-08 & 09-15 + Blank 16th) */}
           <div className="mt-4">
-            <table className="w-full table-fixed border-collapse border border-slate-950 text-[10px] font-mono tabular-nums">
+            <table className="w-full table-fixed border-collapse border border-black text-[10px] font-mono tabular-nums text-black">
               {[firstRowDays, secondRowDays].map((rowDays, rIdx) => (
                 <tbody key={rIdx}>
                   <tr>
                     <td
                       rowSpan={3}
-                      className="w-[12%] border border-slate-950 px-1 py-1.5 text-center font-sans text-xs font-bold text-slate-950"
+                      className="w-[12%] border border-black px-1 py-1.5 text-center font-sans text-xs font-bold text-black"
                     >
                       Attendance
                       <br />
@@ -723,7 +766,7 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
                         <td
                           key={cIdx}
                           colSpan={2}
-                          className="border-t border-r border-l border-slate-950 pt-1 pb-0.5 text-center text-[11px] font-bold text-slate-950"
+                          className="border-t border-r border-l border-black pt-1 pb-0.5 text-center text-[11px] font-bold text-black"
                         >
                           {d ? d.dateLabel : ''}
                         </td>
@@ -733,13 +776,13 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
                   <tr>
                     {Array.from({ length: 8 }).map((_, cIdx) => (
                       <React.Fragment key={cIdx}>
-                        <td className="border-l border-slate-950 px-0.5 py-0.5 text-center font-sans text-[8.5px] text-slate-800">
-                          <div className="border border-slate-500 py-0.5 leading-none">
+                        <td className="border-l border-black px-0.5 py-0.5 text-center font-sans text-[8.5px] font-bold text-black">
+                          <div className="border border-slate-700 py-0.5 leading-none">
                             T. IN
                           </div>
                         </td>
-                        <td className="border-r border-slate-950 px-0.5 py-0.5 text-center font-sans text-[8.5px] text-slate-800">
-                          <div className="border border-slate-500 py-0.5 leading-none">
+                        <td className="border-r border-black px-0.5 py-0.5 text-center font-sans text-[8.5px] font-bold text-black">
+                          <div className="border border-slate-700 py-0.5 leading-none">
                             T. OUT
                           </div>
                         </td>
@@ -752,8 +795,8 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
                       if (!d) {
                         return (
                           <React.Fragment key={cIdx}>
-                            <td className="border-b border-l border-slate-950 py-1.5" />
-                            <td className="border-b border-r border-slate-950 py-1.5" />
+                            <td className="border-b border-l border-black py-1.5" />
+                            <td className="border-b border-r border-black py-1.5" />
                           </React.Fragment>
                         );
                       }
@@ -773,7 +816,7 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
                           <td
                             key={cIdx}
                             colSpan={2}
-                            className="border-b border-l border-r border-slate-950 py-1.5 text-center font-sans text-[10px] font-semibold text-slate-950"
+                            className="border-b border-l border-r border-black py-1.5 text-center font-sans text-[10px] font-bold text-black"
                           >
                             {offLabel}
                           </td>
@@ -790,12 +833,12 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
                           <td
                             key={cIdx}
                             colSpan={2}
-                            className="border-b border-l border-r border-slate-950 py-1 text-center"
+                            className="border-b border-l border-r border-black py-1 text-center text-black"
                           >
-                            <div className="font-sans text-[9px] font-bold leading-tight text-slate-800">
+                            <div className="font-sans text-[9px] font-bold leading-tight text-black">
                               {workedOffLabel}
                             </div>
-                            <div className="mt-0.5 grid grid-cols-2 text-[10px] leading-tight text-slate-950 font-semibold">
+                            <div className="mt-0.5 grid grid-cols-2 text-[10px] font-bold leading-tight text-black">
                               <span>{d.inTime}</span>
                               <span>{d.outTime}</span>
                             </div>
@@ -804,10 +847,10 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
                       }
                       return (
                         <React.Fragment key={cIdx}>
-                          <td className="border-b border-l border-slate-950 py-1.5 text-center text-[10px] font-medium text-slate-950">
+                          <td className="border-b border-l border-black py-1.5 text-center text-[10px] font-bold text-black">
                             {d.inTime || '--:--'}
                           </td>
-                          <td className="border-b border-r border-slate-950 py-1.5 text-center text-[10px] font-medium text-slate-950">
+                          <td className="border-b border-r border-black py-1.5 text-center text-[10px] font-bold text-black">
                             {d.outTime || '--:--'}
                           </td>
                         </React.Fragment>
@@ -858,7 +901,13 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
                     {slip.employee.name} · Period {slip.salaryConfig.periodId}
                   </div>
                   <div className="mt-0.5 text-xs text-slate-500 font-mono tabular-nums">
-                    Net PKR {formatCurrency(slip.summary.netSalary)} · {formatHours(slip.summary.totalHours)} hrs · Remaining Loan PKR {formatCurrency(slip.summary.remainingLoan)}
+                    Net PKR {formatCurrency(slip.summary.netSalary)} · {formatHours(slip.summary.totalHours)} hrs
+                    {(slip.summary.foodAllowanceDays ?? 0) > 0
+                      ? ` · Food ${slip.summary.foodAllowanceDays}d (PKR ${formatCurrency(
+                          slip.summary.foodAllowancePay ?? 0
+                        )})`
+                      : ''}{' '}
+                    · Remaining Loan PKR {formatCurrency(slip.summary.remainingLoan)}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">

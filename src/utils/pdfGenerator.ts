@@ -247,7 +247,36 @@ export function buildSalarySlipPdf(
     finCursor = endX + gapFin;
   });
 
-  y += 6.2;
+  y += 6.0;
+
+  // Food Allowance Row (Counted Days >= 9h 50m Duty & PKR Total)
+  const foodDays = summary.foodAllowanceDays ?? 0;
+  const foodPay = summary.foodAllowancePay ?? 0;
+  const gapFood = 6;
+  const usableFood = contentWidth - gapFood;
+  const foodWeights = [0.48, 0.52];
+  const foodSpecs: [string, string][] = [
+    ['Food Allw. Days:', `${foodDays} Day${foodDays === 1 ? '' : 's'}`],
+    ['Food Allw. (PKR):', formatCurrency(foodPay)],
+  ];
+
+  let foodCursor = margin;
+  foodSpecs.forEach(([lbl, val], idx) => {
+    const segW = usableFood * foodWeights[idx];
+    const startX = foodCursor;
+    const endX = idx === foodSpecs.length - 1 ? pageWidth - margin : startX + segW;
+
+    doc.setFont('helvetica', 'bold');
+    doc.text(lbl, startX, y);
+    const lineStart = startX + doc.getTextWidth(lbl) + 1.2;
+    doc.setFont('courier', 'bold');
+    doc.text(val, endX - 1, y, { align: 'right' });
+    doc.line(lineStart, y + 1, endX, y + 1);
+
+    foodCursor = endX + gapFood;
+  });
+
+  y += 6.0;
 
   // Bank Account Row (34% | 2% gap | 21% | 4% gap | 39%)
   if (!isCashPayment) {
@@ -315,7 +344,8 @@ export function buildSalarySlipPdf(
   const bandH = hDay + hSub + hTime;
 
   const drawBand = (daysSlice: AttendanceDay[], bandY: number) => {
-    doc.setDrawColor(15, 23, 42);
+    doc.setDrawColor(0, 0, 0);
+    doc.setTextColor(0, 0, 0);
     doc.setLineWidth(0.3);
 
     // Left merged Attendance Detail cell
@@ -334,19 +364,20 @@ export function buildSalarySlipPdf(
       const day = daysSlice[i];
 
       // Full day column outer box
-      doc.setDrawColor(15, 23, 42);
+      doc.setDrawColor(0, 0, 0);
       doc.setLineWidth(0.3);
       doc.rect(cx, bandY, dayColW, bandH);
 
       // Framed inset T. IN / T. OUT sub-boxes
-      doc.setDrawColor(71, 85, 105);
+      doc.setDrawColor(51, 65, 85);
       doc.setLineWidth(0.2);
       doc.rect(cx + 0.5, bandY + hDay + 0.3, dayColW / 2 - 0.8, hSub - 0.6);
       doc.rect(cx + dayColW / 2 + 0.3, bandY + hDay + 0.3, dayColW / 2 - 0.8, hSub - 0.6);
 
-      doc.setDrawColor(15, 23, 42);
+      doc.setDrawColor(0, 0, 0);
+      doc.setTextColor(0, 0, 0);
       doc.setLineWidth(0.3);
-      doc.setFont('helvetica', 'normal');
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(5.8);
       doc.text('T. IN', cx + dayColW * 0.25, bandY + hDay + 3.1, { align: 'center' });
       doc.text('T. OUT', cx + dayColW * 0.75, bandY + hDay + 3.1, { align: 'center' });
@@ -355,8 +386,9 @@ export function buildSalarySlipPdf(
         continue;
       }
 
+      doc.setTextColor(0, 0, 0);
       doc.setFont('courier', 'bold');
-      doc.setFontSize(8);
+      doc.setFontSize(8.2);
       doc.text(day.dateLabel, cx + dayColW / 2, bandY + 3.6, { align: 'center' });
 
       const isOffLabel =
@@ -387,11 +419,10 @@ export function buildSalarySlipPdf(
             day.dayType === 'holiday' ? 'Holiday' : 'Sunday';
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(6.2);
-          doc.setTextColor(51, 65, 85);
+          doc.setTextColor(0, 0, 0);
           doc.text(workedOffLabel, cx + dayColW / 2, cellTop + 2.7, {
             align: 'center',
           });
-          doc.setTextColor(15, 23, 42);
           doc.setFont('courier', 'bold');
           doc.setFontSize(6.8);
           doc.text(day.inTime || '--:--', cx + dayColW * 0.25, cellTop + 6.0, {
@@ -401,7 +432,8 @@ export function buildSalarySlipPdf(
             align: 'center',
           });
         } else {
-          doc.setFont('courier', 'normal');
+          doc.setTextColor(0, 0, 0);
+          doc.setFont('courier', 'bold');
           doc.setFontSize(7.2);
           doc.text(day.inTime || '--:--', cx + dayColW * 0.25, bandY + hDay + hSub + 5, {
             align: 'center',

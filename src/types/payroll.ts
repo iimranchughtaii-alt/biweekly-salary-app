@@ -29,6 +29,7 @@ export interface SalaryAndLoanConfig {
   dailyWageRate?: number;
   daysInMonth: number;
   allowances: number;
+  foodAllowanceRate?: number;
   totalLoan: number;
   loanDeduction: number;
   advanceDeduction: number;
@@ -51,6 +52,8 @@ export interface DayCalculation {
   totalHours: number;
   breakDeductedHours: number;
   workedMinutes: number;
+  dutySpanMinutes: number;
+  foodAllowanceEligible: boolean;
 }
 
 export interface PayrollSummary {
@@ -72,6 +75,9 @@ export interface PayrollSummary {
   grossSalary: number;
   allowances: number;
   earnedAllowance: number;
+  foodAllowanceRate: number;
+  foodAllowanceDays: number;
+  foodAllowancePay: number;
   totalLoan: number;
   loanDeduction: number;
   remainingLoan: number;

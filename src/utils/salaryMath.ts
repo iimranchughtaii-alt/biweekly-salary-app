@@ -11,6 +11,8 @@ const REGULAR_START_MIN = 8 * 60; // 08:00 -> 480 mins
 const REGULAR_END_MIN = 17 * 60; // 17:00 -> 1020 mins
 const BREAK_THRESHOLD_MIN = 5 * 60; // Deduct 1h break when shift span exceeds 5 hours
 const BREAK_DURATION_MIN = 60; // 1 hour break
+export const FOOD_ALLOWANCE_MIN_DUTY_MINUTES = 9 * 60 + 50; // 9h 50m (590 mins) duty threshold
+export const DEFAULT_FOOD_ALLOWANCE_RATE = 80; // PKR 80 per qualifying day
 
 export function parseTimeToMinutes(timeStr: string): number | null {
   if (!timeStr || !timeStr.includes(':')) return null;
@@ -34,6 +36,8 @@ export function parseTimeToMinutes(timeStr: string): number | null {
  * - Work: 08:00-17:00 (with 1h break = 8h max) in W. Hrs; after 17:00 in OT. Hrs.
  * - Sunday / Holiday: Non-paid when not worked (0.00h); if In/Out entered, worked hours added to OT. Hrs (no free 8h base).
  * - Sick Leave ('leave') & Absent ('absent'): Non-paid (0.00h).
+ * Food Allowance:
+ * - Any punched duty day (working, sunday, or holiday) with net worked duty >= 9h 50m (590 mins, excluding the 1h break) earns 1 Food Allowance day.
  */
 export function calculateDayHours(
   day: AttendanceDay,
@@ -51,6 +55,8 @@ export function calculateDayHours(
         totalHours: 0,
         breakDeductedHours: 0,
         workedMinutes: 0,
+        dutySpanMinutes: 0,
+        foodAllowanceEligible: false,
       };
     }
     return {
@@ -61,6 +67,8 @@ export function calculateDayHours(
       totalHours: 8,
       breakDeductedHours: 0,
       workedMinutes: 480,
+      dutySpanMinutes: 0,
+      foodAllowanceEligible: false,
     };
   }
 
@@ -73,6 +81,8 @@ export function calculateDayHours(
       totalHours: 0,
       breakDeductedHours: 0,
       workedMinutes: 0,
+      dutySpanMinutes: 0,
+      foodAllowanceEligible: false,
     };
   }
 
@@ -95,11 +105,13 @@ export function calculateDayHours(
         totalHours: baseHours,
         breakDeductedHours: 0,
         workedMinutes: baseMinutes,
+        dutySpanMinutes: 0,
+        foodAllowanceEligible: false,
       };
     }
 
     let outMin = outMinRaw;
-    if (outMin <= inMinRaw) {
+    if (outMin < inMinRaw) {
       outMin += 24 * 60;
     }
     const span = outMin - inMinRaw;
@@ -115,6 +127,8 @@ export function calculateDayHours(
       totalHours: round2(baseHours + workedHours),
       breakDeductedHours: round2(breakMin / 60),
       workedMinutes: baseMinutes + netWorkedMin,
+      dutySpanMinutes: span,
+      foodAllowanceEligible: netWorkedMin >= FOOD_ALLOWANCE_MIN_DUTY_MINUTES,
     };
   }
 
@@ -127,14 +141,17 @@ export function calculateDayHours(
       totalHours: 0,
       breakDeductedHours: 0,
       workedMinutes: 0,
+      dutySpanMinutes: 0,
+      foodAllowanceEligible: false,
     };
   }
 
   // Support overnight OT clock-outs (e.g. 08:00 to 01:00 next day)
   let outMin = outMinRaw;
-  if (outMin <= inMinRaw) {
+  if (outMin < inMinRaw) {
     outMin += 24 * 60;
   }
+  const dutySpanMinutes = outMin - inMinRaw;
 
   // Regular window: 08:00 to 17:00 (9h gross span = 8h work + 1h break)
   const effectiveRegStart = Math.max(inMinRaw, REGULAR_START_MIN);
@@ -152,6 +169,7 @@ export function calculateDayHours(
   const regularHours = round2(regularNetMin / 60);
   const otHours = round2(otMin / 60);
   const totalHours = round2(regularHours + otHours);
+  const workedMinutes = regularNetMin + otMin;
 
   return {
     dayNumber: day.dayNumber,
@@ -160,7 +178,9 @@ export function calculateDayHours(
     otHours,
     totalHours,
     breakDeductedHours: round2(breakMin / 60),
-    workedMinutes: regularNetMin + otMin,
+    workedMinutes,
+    dutySpanMinutes,
+    foodAllowanceEligible: workedMinutes >= FOOD_ALLOWANCE_MIN_DUTY_MINUTES,
   };
 }
 
@@ -174,6 +194,10 @@ export function calculatePayrollSummary(
     ? getDaysInSalaryMonth(config.salaryMonth)
     : Math.max(1, Number(config.daysInMonth) || 30);
   const monthlyAllowance = Math.max(0, Number(config.allowances) || 0);
+  const foodAllowanceRate =
+    config.foodAllowanceRate !== undefined
+      ? Math.max(0, Number(config.foodAllowanceRate) || 0)
+      : DEFAULT_FOOD_ALLOWANCE_RATE;
   const rawMonthlySalary = Math.max(0, Number(config.monthlySalary) || 0);
   const dailyWageRate =
     config.dailyWageRate !== undefined
@@ -227,11 +251,20 @@ export function calculatePayrollSummary(
   const paidAllowanceDays = round2((totalRegularHours + totalLeaveHours) / 8);
   const earnedAllowance = round2((monthlyAllowance / daysInMonth) * paidAllowanceDays);
 
+  // Food Allowance = Counted days (>= 9h 50m duty) * Food Allowance Rate (default PKR 80/day)
+  const foodAllowanceDays = dayCalculations.filter(
+    (d) => d.foodAllowanceEligible
+  ).length;
+  const foodAllowancePay = round2(foodAllowanceDays * foodAllowanceRate);
+
   const loanExceedsTotal = loanDeduction > totalLoan;
   const remainingLoan = round2(Math.max(0, totalLoan - loanDeduction));
   const totalDeductions = round2(loanDeduction + advanceDeduction + otherDeduction);
 
-  const netSalary = round2(grossSalary + earnedAllowance - totalDeductions);
+  // Food Allowance is displayed separately on the slip and is not added into Net Salary
+  const netSalary = round2(
+    grossSalary + earnedAllowance - totalDeductions
+  );
 
   return {
     employmentType,
@@ -252,6 +285,9 @@ export function calculatePayrollSummary(
     grossSalary,
     allowances: monthlyAllowance,
     earnedAllowance,
+    foodAllowanceRate,
+    foodAllowanceDays,
+    foodAllowancePay,
     totalLoan,
     loanDeduction,
     remainingLoan,

@@ -511,6 +511,7 @@ export default function App() {
               }}
               onSaveToHistory={saveCurrentSlipToHistory}
               onDeleteSavedSlip={deleteSavedSlip}
+              onGoToSettings={() => runGuardedAction(() => setActiveTab('settings'))}
               onNotify={notify}
             />
           )}

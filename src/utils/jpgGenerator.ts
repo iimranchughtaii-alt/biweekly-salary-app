@@ -33,6 +33,12 @@ export function buildWhatsAppSlipText(
     (summary.employmentType ?? config.employmentType) === 'daily_wages'
       ? 'Daily Wages'
       : 'Regular';
+  const foodDays = summary.foodAllowanceDays ?? 0;
+  const foodPay = summary.foodAllowancePay ?? 0;
+  const foodLine =
+    foodDays > 0 || foodPay > 0
+      ? `Food Allw: ${foodDays} Day${foodDays === 1 ? '' : 's'} | PKR ${formatCurrency(foodPay)}`
+      : null;
   return [
     `*SALARY SLIP - PAYROLL (${employmentLabel})*`,
     `Employee: ${employee.name || '-'} (${employee.employeeId || '-'})`,
@@ -40,6 +46,7 @@ export function buildWhatsAppSlipText(
     `Period: ${config.periodId || '-'}`,
     `W. Hrs: ${formatHours(summary.totalRegularHours)}h | ${leaveLine}OT Hrs: ${formatHours(summary.totalOtHours)}h`,
     `Gross Salary: PKR ${formatCurrency(summary.grossSalary)} | Allw: PKR ${formatCurrency(earnedAllowance)}`,
+    ...(foodLine ? [foodLine] : []),
     `Loan Deduction: PKR ${formatCurrency(summary.loanDeduction)} (Remaining: PKR ${formatCurrency(summary.remainingLoan)})`,
     `*Net Salary: PKR ${formatCurrency(summary.netSalary)}*`,
     `Payment Mode: ${paymentMode}`,
@@ -94,9 +101,9 @@ export async function buildSalarySlipJpg(
   summary: PayrollSummary
 ): Promise<{ blob: Blob; dataUrl: string; filename: string }> {
   const width = 1440;
-  const height = 1030;
+  const height = 1070;
   const margin = 56;
-  const contentW = width - margin * 2; // 1488
+  const contentW = width - margin * 2; // 1328
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -405,7 +412,45 @@ export async function buildSalarySlipJpg(
     finCursor = endX + gapFin;
   });
 
-  y += 46;
+  y += 42;
+
+  // Food Allowance Row (Counted Days >= 9h 50m Duty & PKR Total)
+  const foodDays = summary.foodAllowanceDays ?? 0;
+  const foodPay = summary.foodAllowancePay ?? 0;
+  const gapFood = 36;
+  const usableFood = contentW - gapFood;
+  const foodWeights = [0.48, 0.52];
+  const foodSpecs: [string, string][] = [
+    ['Food Allw. Days:', `${foodDays} Day${foodDays === 1 ? '' : 's'}`],
+    ['Food Allw. (PKR):', formatCurrency(foodPay)],
+  ];
+
+  let foodCursor = margin;
+  foodSpecs.forEach(([lbl, val], idx) => {
+    const segW = Math.round(usableFood * foodWeights[idx]);
+    const startX = foodCursor;
+    const endX = idx === foodSpecs.length - 1 ? width - margin : startX + segW;
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#020617';
+    ctx.font = `700 20px ${sans}`;
+    ctx.fillText(lbl, startX, y);
+    const lineStart = startX + ctx.measureText(lbl).width + 10;
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#020617';
+    ctx.font = `700 20px ${mono}`;
+    ctx.fillText(val, endX - 6, y);
+
+    ctx.beginPath();
+    ctx.moveTo(lineStart, y + 7);
+    ctx.lineTo(endX, y + 7);
+    ctx.stroke();
+
+    foodCursor = endX + gapFood;
+  });
+
+  y += 42;
 
   // Bank Account Row (34% | 2% gap | 21% | 4% gap | 39%)
   if (!isCashPayment) {
@@ -496,12 +541,12 @@ export async function buildSalarySlipJpg(
   const bandH = hDay + hSub + hTime; // 116
 
   const drawBand = (daysSlice: AttendanceDay[], bandY: number) => {
-    ctx.strokeStyle = '#0F172A';
+    ctx.strokeStyle = '#000000';
     ctx.lineWidth = 1.8;
 
     // Left merged Attendance Detail cell
     ctx.strokeRect(margin, bandY, labelColW, bandH);
-    ctx.fillStyle = '#020617';
+    ctx.fillStyle = '#000000';
     ctx.textAlign = 'center';
     ctx.font = `700 20px ${sans}`;
     ctx.fillText('Attendance', margin + labelColW / 2, bandY + bandH / 2 - 6);
@@ -512,18 +557,18 @@ export async function buildSalarySlipJpg(
       const day = daysSlice[i];
 
       // Full day column outer border
-      ctx.strokeStyle = '#0F172A';
+      ctx.strokeStyle = '#000000';
       ctx.lineWidth = 1.8;
       ctx.strokeRect(cx, bandY, dayColW, bandH);
 
       // Framed inset T. IN / T. OUT sub-boxes
-      ctx.strokeStyle = '#475569';
+      ctx.strokeStyle = '#334155';
       ctx.lineWidth = 1.2;
       ctx.strokeRect(cx + 4, bandY + hDay + 2, dayColW / 2 - 6, hSub - 4);
       ctx.strokeRect(cx + dayColW / 2 + 2, bandY + hDay + 2, dayColW / 2 - 6, hSub - 4);
 
-      ctx.fillStyle = '#1E293B';
-      ctx.font = `500 14px ${sans}`;
+      ctx.fillStyle = '#000000';
+      ctx.font = `700 14px ${sans}`;
       ctx.fillText('T. IN', cx + dayColW * 0.25, bandY + hDay + 20);
       ctx.fillText('T. OUT', cx + dayColW * 0.75, bandY + hDay + 20);
 
@@ -531,7 +576,7 @@ export async function buildSalarySlipJpg(
         continue;
       }
 
-      ctx.fillStyle = '#020617';
+      ctx.fillStyle = '#000000';
       ctx.font = `700 20px ${mono}`;
       ctx.fillText(day.dateLabel, cx + dayColW / 2, bandY + 25);
 
@@ -543,6 +588,7 @@ export async function buildSalarySlipJpg(
         (!day.inTime || !day.outTime);
 
       if (isOffLabel) {
+        ctx.fillStyle = '#000000';
         ctx.font = `700 ${day.dayType === 'leave' ? '18px' : '20px'} ${sans}`;
         const label =
           day.dayType === 'leave'
@@ -558,17 +604,16 @@ export async function buildSalarySlipJpg(
           const cellTop = bandY + hDay + hSub;
           const workedOffLabel =
             day.dayType === 'holiday' ? 'Holiday' : 'Sunday';
-          ctx.fillStyle = '#334155';
+          ctx.fillStyle = '#000000';
           ctx.textAlign = 'center';
           ctx.font = `700 16px ${sans}`;
           ctx.fillText(workedOffLabel, cx + dayColW / 2, cellTop + 20);
-          ctx.fillStyle = '#020617';
-          ctx.font = `600 17px ${mono}`;
+          ctx.font = `700 17px ${mono}`;
           ctx.fillText(day.inTime || '--:--', cx + dayColW * 0.25, cellTop + 44);
           ctx.fillText(day.outTime || '--:--', cx + dayColW * 0.75, cellTop + 44);
         } else {
-          ctx.fillStyle = '#020617';
-          ctx.font = `500 18px ${mono}`;
+          ctx.fillStyle = '#000000';
+          ctx.font = `700 18px ${mono}`;
           ctx.fillText(day.inTime || '--:--', cx + dayColW * 0.25, bandY + hDay + hSub + 36);
           ctx.fillText(day.outTime || '--:--', cx + dayColW * 0.75, bandY + hDay + hSub + 36);
         }
