@@ -470,8 +470,14 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
               </div>
             </div>
 
-            <div className="text-right text-[11px] font-medium text-slate-800 w-[26%]">
-              Page 1 of 1
+            <div className="flex items-start justify-end gap-2 text-right text-[11px] font-medium text-slate-800 w-[26%]">
+              <img
+                src="/src/assets/images/slip_treasury_seal_1797268232798.jpg"
+                alt="Treasury verification seal"
+                referrerPolicy="no-referrer"
+                className="h-11 w-11 shrink-0 object-contain mix-blend-multiply opacity-85"
+              />
+              <span className="pt-1">Page 1 of 1</span>
             </div>
           </div>
 
@@ -874,9 +880,24 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
         </div>
 
         {savedSlips.length === 0 ? (
-          <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">
-            No saved slips yet. Tap "Download PDF Slip" or "Save Copy" to archive this 15-day period offline.
-          </p>
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 grid grid-cols-1 sm:grid-cols-12 items-center">
+            <div className="sm:col-span-5 h-32 sm:h-36 bg-slate-200">
+              <img
+                src="/src/assets/images/payroll_empty_ledger_1797268234465.jpg"
+                alt="Empty payroll archive ledger"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <div className="sm:col-span-7 p-4 sm:p-5 text-left space-y-1">
+              <div className="text-xs font-bold text-slate-900">
+                No archived salary slips yet
+              </div>
+              <p className="text-xs leading-relaxed text-slate-600">
+                Tap <strong>Save Copy</strong> or <strong>Save JPG Slip</strong> above to store this 15-day period locally on your device for instant offline access.
+              </p>
+            </div>
+          </div>
         ) : (
           <div className="divide-y divide-slate-100">
             {savedSlips.map((slip) => (

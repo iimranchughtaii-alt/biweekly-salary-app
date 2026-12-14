@@ -100,7 +100,7 @@ export async function buildSalarySlipJpg(
   attendance: AttendanceDay[],
   summary: PayrollSummary
 ): Promise<{ blob: Blob; dataUrl: string; filename: string }> {
-  const HD_SCALE = 2.5; // 3600 x 2675 Full Ultra-HD resolution
+  const HD_SCALE = 3; // 4320 x 3210 Ultra-HD 4K slip resolution
   const width = 1440;
   const height = 1070;
   const margin = 56;
@@ -109,6 +109,11 @@ export async function buildSalarySlipJpg(
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready.catch(() => undefined);
   }
+
+  const [photoImg, sealImg] = await Promise.all([
+    loadImage(employee.photoDataUrl || ''),
+    loadImage('/src/assets/images/slip_treasury_seal_1797268232798.jpg'),
+  ]);
 
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * HD_SCALE);
@@ -128,10 +133,24 @@ export async function buildSalarySlipJpg(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle outer border for clean gallery framing
-  ctx.strokeStyle = '#CBD5E1';
+  // Subtle engraved treasury seal watermark & header stamp
+  if (sealImg) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = 0.055;
+    ctx.drawImage(sealImg, width / 2 - 220, height / 2 - 210, 440, 440);
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(sealImg, width - margin - 205, 34, 82, 82);
+    ctx.restore();
+  }
+
+  // Executive double-hairline framing border
+  ctx.strokeStyle = '#94A3B8';
   ctx.lineWidth = 2;
-  ctx.strokeRect(18, 18, width - 36, height - 36);
+  ctx.strokeRect(16, 16, width - 32, height - 32);
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(24, 24, width - 48, height - 48);
 
   ctx.fillStyle = '#0F172A';
   ctx.textBaseline = 'alphabetic';
@@ -370,7 +389,6 @@ export async function buildSalarySlipJpg(
   ctx.lineWidth = 2;
   ctx.strokeRect(photoX, photoY, photoW, photoH);
 
-  const photoImg = await loadImage(employee.photoDataUrl || '');
   if (photoImg) {
     ctx.drawImage(photoImg, photoX + 3, photoY + 3, photoW - 6, photoH - 6);
   } else {

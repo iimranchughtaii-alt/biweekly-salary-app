@@ -404,32 +404,32 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                           {wH > 0 && (
                             <div
                               style={{ height: `${wH}px` }}
-                              className="w-full bg-teal-600 transition-all duration-200"
+                              className="w-full bg-gradient-to-t from-teal-700 to-emerald-500 transition-all duration-200"
                             />
                           )}
                           {lH > 0 && (
                             <div
                               style={{ height: `${lH}px` }}
-                              className="w-full bg-sky-500 transition-all duration-200"
+                              className="w-full bg-gradient-to-t from-sky-600 to-sky-400 transition-all duration-200"
                             />
                           )}
                           {otH > 0 && (
                             <div
                               style={{ height: `${otH}px` }}
-                              className="w-full bg-amber-500 transition-all duration-200"
+                              className="w-full bg-gradient-to-t from-amber-600 to-amber-400 transition-all duration-200"
                             />
                           )}
                           {isHoliday && hasWorkedHours && (
-                            <div className="h-1.5 w-full shrink-0 bg-violet-600" />
+                            <div className="h-1.5 w-full shrink-0 bg-gradient-to-r from-violet-700 to-purple-500" />
                           )}
                           {isHoliday && !hasWorkedHours && (
                             <div
                               style={{ height: `${holidayBarH}px` }}
-                              className="w-full bg-violet-600 transition-all duration-200"
+                              className="w-full bg-gradient-to-t from-violet-700 to-purple-500 transition-all duration-200"
                             />
                           )}
                           {isAbsent && !hasWorkedHours && (
-                            <div className="h-2.5 w-full bg-rose-500" />
+                            <div className="h-2.5 w-full bg-gradient-to-t from-rose-600 to-rose-400" />
                           )}
                         </div>
                         <span

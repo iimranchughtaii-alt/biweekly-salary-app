@@ -71,6 +71,9 @@ function projectFilesVirtualModulePlugin(): Plugin {
     },
     load(id) {
       if (id === resolvedId) {
+        if (process.env.VITE_IS_NATIVE_BUILD === 'true') {
+          return 'export default [];';
+        }
         const files = collectProjectFiles(rootDirPath);
         return `export default ${JSON.stringify(files)};`;
       }
@@ -255,7 +258,12 @@ export default defineConfig(() => {
       legacyWebViewCssPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['apple-touch-icon.png', 'icon.svg'],
+        includeAssets: [
+          'apple-touch-icon.png',
+          'icon.svg',
+          'icon-1024x1024.png',
+          'splash-hd.png',
+        ],
         manifest: {
           id: '/',
           name: 'Payroll',
@@ -263,7 +271,7 @@ export default defineConfig(() => {
           description:
             '15-day biweekly salary, overtime, loan ledger, and offline PDF salary slip generator.',
           theme_color: '#0F766E',
-          background_color: '#F8FAFC',
+          background_color: '#061814',
           display: 'standalone',
           start_url: '/',
           scope: '/',
@@ -289,39 +297,10 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
+          globIgnores: ['**/GitHubApkTab*.js', 'assets/aistudio/**'],
           navigateFallbackDenylist: [/^\/privacy\.html$/],
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-          ],
         },
         devOptions: {
           enabled: process.env.DISABLE_HMR !== 'true',

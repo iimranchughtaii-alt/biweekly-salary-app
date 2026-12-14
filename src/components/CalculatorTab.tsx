@@ -265,6 +265,48 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* Executive Financial Instrument Banner */}
+      <section className="relative overflow-hidden rounded-2xl border border-slate-800/80 bg-gradient-to-r from-slate-950 via-slate-900 to-teal-950 shadow-sm">
+        <img
+          src="/src/assets/images/finance_vault_banner_1797268234178.jpg"
+          alt="Brushed titanium and teal payroll vault instrument"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 h-full w-full object-cover opacity-50"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/85 to-teal-950/45" />
+        <div className="relative flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5 text-white">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <img
+              src={employee.photoDataUrl || '/src/assets/images/payroll_brand_emblem_1797268233451.jpg'}
+              alt={employee.name || 'Payroll profile'}
+              referrerPolicy="no-referrer"
+              className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-xl object-cover ring-1 ring-emerald-400/35 shadow-md bg-slate-900"
+            />
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-emerald-300 truncate">
+                {employee.department || 'Accounts / Finance'} · {employee.employeeId || 'EMP'}
+              </div>
+              <h2 className="text-base sm:text-lg font-bold text-white truncate">
+                {employee.name || 'Employee Workspace'}
+              </h2>
+              <div className="text-xs text-slate-300 truncate">
+                {isDailyWages ? 'Daily Wages Rule' : 'Regular Monthly Rule'} ·{' '}
+                {bankEnabled ? `${employee.bankName || 'Bank'} Transfer` : 'Cash Payout'}
+              </div>
+            </div>
+          </div>
+
+          <div className="ml-auto text-right">
+            <div className="text-[11px] text-slate-300">
+              Net Payable · {salaryConfig.periodId || '15 Days'}
+            </div>
+            <div className="font-mono text-xl sm:text-2xl font-bold tracking-tight text-emerald-300 tabular-nums">
+              PKR {formatCurrency(summary.netSalary)}
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* 3 Smart Window Launcher Cards (Tap Opens Dedicated Window — Zero Scroll) */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {/* Card 1: Profile & Payout Window */}
@@ -1739,6 +1781,26 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                           <span>Delete Current Profile</span>
                         </button>
                       )}
+                    </div>
+                  </div>
+
+                  <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100 h-28">
+                    <img
+                      src="/src/assets/images/payroll_empty_ledger_1797268234465.jpg"
+                      alt="Offline payroll ledger archive"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-900/65 to-transparent flex flex-col justify-center px-4 text-white">
+                      <div className="text-[11px] font-semibold text-emerald-300">
+                        Local Offline Vault
+                      </div>
+                      <div className="text-sm font-bold">
+                        Multi-Profile &amp; JSON Backup
+                      </div>
+                      <div className="text-[11px] text-slate-200">
+                        Switch employee workspaces or archive records safely on device
+                      </div>
                     </div>
                   </div>
 

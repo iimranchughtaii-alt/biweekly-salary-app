@@ -36,7 +36,9 @@ jobs:
       - name: Build Web Bundle
         env:
           VITE_IS_NATIVE_BUILD: 'true'
-        run: npm run build
+        run: |
+          npm run build
+          rm -rf dist/assets/aistudio
 
       - name: Add or Sync Capacitor Android Project
         run: |
@@ -120,21 +122,29 @@ jobs:
           }
           '
 
-      - name: Apply Custom Payroll Launcher Icons
+      - name: Apply Custom Payroll Launcher Icons & HD Splash
         run: |
           node -e '
           const fs = require("fs");
           const path = require("path");
           const resDir = "android/app/src/main/res";
+          const icon1024 = "public/icon-1024x1024.png";
           const icon512 = "public/pwa-512x512.png";
           const icon192 = "public/pwa-192x192.png";
           const iconMask = "public/pwa-maskable-512x512.png";
+          const splashPort = "public/splash-hd.png";
+          const splashLand = "public/splash-land-hd.png";
           if (fs.existsSync(resDir) && fs.existsSync(icon512)) {
             const densities = ["mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi"];
             for (const d of densities) {
               const dir = path.join(resDir, d);
               fs.mkdirSync(dir, { recursive: true });
-              const baseIcon = (d === "mipmap-xxhdpi" || d === "mipmap-xxxhdpi") ? icon512 : icon192;
+              const baseIcon =
+                d === "mipmap-xxxhdpi" && fs.existsSync(icon1024)
+                  ? icon1024
+                  : d === "mipmap-xxhdpi"
+                  ? icon512
+                  : icon192;
               fs.copyFileSync(baseIcon, path.join(dir, "ic_launcher.png"));
               fs.copyFileSync(baseIcon, path.join(dir, "ic_launcher_round.png"));
               if (fs.existsSync(iconMask)) {
@@ -143,7 +153,20 @@ jobs:
             }
             const bgXml = path.join(resDir, "values/ic_launcher_background.xml");
             fs.mkdirSync(path.dirname(bgXml), { recursive: true });
-            fs.writeFileSync(bgXml, "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <color name=\"ic_launcher_background\">#0B1419</color>\n</resources>\n");
+            fs.writeFileSync(bgXml, "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <color name=\"ic_launcher_background\">#061814</color>\n</resources>\n");
+
+            if (fs.existsSync(splashPort)) {
+              for (const folder of ["drawable", "drawable-port-xxhdpi"]) {
+                const dir = path.join(resDir, folder);
+                fs.mkdirSync(dir, { recursive: true });
+                fs.copyFileSync(splashPort, path.join(dir, "splash.png"));
+              }
+            }
+            if (fs.existsSync(splashLand)) {
+              const dir = path.join(resDir, "drawable-land-xxhdpi");
+              fs.mkdirSync(dir, { recursive: true });
+              fs.copyFileSync(splashLand, path.join(dir, "splash.png"));
+            }
           }
           '
 
@@ -204,7 +227,9 @@ jobs:
 
       - name: Build Signed Release APK & Play Store AAB
         working-directory: android
-        run: ./gradlew assembleRelease bundleRelease --no-daemon
+        run: |
+          ./gradlew assembleRelease bundleRelease --no-daemon
+          ls -lh app/build/outputs/apk/release/app-release.apk app/build/outputs/bundle/release/app-release.aab
 
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
