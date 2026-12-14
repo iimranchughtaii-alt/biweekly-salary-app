@@ -170,9 +170,10 @@ public class MainActivity extends BridgeActivity {
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 --decode > android/app/release-keystore.jks
-            echo "ANDROID_KEYSTORE_PASS=$SECRET_STORE_PASS" >> $GITHUB_ENV
+            STORE_PASS="\${SECRET_STORE_PASS:-PayrollRelease2026!}"
+            echo "ANDROID_KEYSTORE_PASS=$STORE_PASS" >> $GITHUB_ENV
             echo "ANDROID_KEY_ALIAS=\${SECRET_KEY_ALIAS:-payroll}" >> $GITHUB_ENV
-            echo "ANDROID_KEY_PASS=\${SECRET_KEY_PASS:-$SECRET_STORE_PASS}" >> $GITHUB_ENV
+            echo "ANDROID_KEY_PASS=\${SECRET_KEY_PASS:-$STORE_PASS}" >> $GITHUB_ENV
             echo "AUTO_GENERATED_KEYSTORE=false" >> $GITHUB_ENV
           else
             PASS="PayrollRelease2026!"
@@ -184,24 +185,32 @@ public class MainActivity extends BridgeActivity {
               -storepass "$PASS" -keypass "$PASS" \\
               -dname "CN=Payroll, OU=Mobile, O=Muhammad Imran Akram, L=Lahore, S=Punjab, C=PK"
             keytool -list -v -keystore android/app/release-keystore.jks -alias payroll -storepass "$PASS" > android/signing-info.txt
+            base64 -w 0 android/app/release-keystore.jks > android/release-keystore.base64.txt
             echo "ANDROID_KEYSTORE_PASS=$PASS" >> $GITHUB_ENV
             echo "ANDROID_KEY_ALIAS=payroll" >> $GITHUB_ENV
             echo "ANDROID_KEY_PASS=$PASS" >> $GITHUB_ENV
             echo "AUTO_GENERATED_KEYSTORE=true" >> $GITHUB_ENV
           fi
 
-      - name: Configure Release Signing in Gradle
+      - name: Configure Release Signing & Version in Gradle
         run: |
           node -e '
           const fs = require("fs");
+          const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+          const verName = pkg.version || "1.1.0";
+          const runNum = Math.max(1, parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10) || 1);
+          const verCode = Math.max(2, 10 + runNum);
           const p = "android/app/build.gradle";
           let g = fs.readFileSync(p, "utf8");
+          g = g.replace(/versionCode\\s+\\d+/, \`versionCode \${verCode}\`);
+          g = g.replace(/versionName\\s+"[^"]*"/, \`versionName "\${verName}"\`);
           if (!g.includes("signingConfigs")) {
             const sigBlock = \`    signingConfigs {\\n        release {\\n            storeFile file("release-keystore.jks")\\n            storePassword System.getenv("ANDROID_KEYSTORE_PASS")\\n            keyAlias System.getenv("ANDROID_KEY_ALIAS")\\n            keyPassword System.getenv("ANDROID_KEY_PASS")\\n        }\\n    }\\n    buildTypes {\`;
             g = g.replace(/^\\s*buildTypes\\s*\\{/m, sigBlock);
             g = g.replace(/(buildTypes\\s*\\{\\s*release\\s*\\{)/, "$1\\n            signingConfig signingConfigs.release");
-            fs.writeFileSync(p, g);
           }
+          fs.writeFileSync(p, g);
+          console.log(\`Configured Android versionCode=\${verCode}, versionName=\${verName}\`);
           '
 
       - name: Ensure Gradle Wrapper Executable
@@ -232,6 +241,7 @@ public class MainActivity extends BridgeActivity {
           name: release-keystore-backup
           path: |
             android/app/release-keystore.jks
+            android/release-keystore.base64.txt
             android/signing-info.txt
           retention-days: 30`;
 
@@ -681,7 +691,7 @@ git push -u origin ${branch || 'main'}`;
             </ol>
             <div className="mt-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-[11px] text-amber-900 leading-relaxed space-y-1">
               <div>
-                <strong>Permanent Play Store Upload Key (Optional Secrets):</strong> Add <code className="font-mono">ANDROID_KEYSTORE_BASE64</code>, <code className="font-mono">KEYSTORE_PASSWORD</code>, <code className="font-mono">KEY_ALIAS</code>, and <code className="font-mono">KEY_PASSWORD</code> under GitHub Repo Settings → Secrets; otherwise, the workflow generates a release keystore and SHA-256 artifact automatically.
+                <strong>Install Updates Without Uninstalling (Keystore Secret):</strong> To install new APKs directly over old ones, save <code className="font-mono">ANDROID_KEYSTORE_BASE64</code> in GitHub Repo Settings → Secrets using <code className="font-mono">release-keystore.base64.txt</code> from your <code className="font-mono">release-keystore-backup</code> artifact (otherwise each run creates a new signing key).
               </div>
               <div>
                 <strong>Sideload Note:</strong> When installing a direct APK outside the Play Store, Android prompts once with <em>Install anyway</em>.
