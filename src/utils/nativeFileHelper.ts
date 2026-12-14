@@ -1,6 +1,20 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+
+interface DeviceDownloadsPlugin {
+  saveToDownloads(options: {
+    filename: string;
+    base64Data: string;
+    mimeType?: string;
+  }): Promise<{
+    uri: string;
+    filename: string;
+    location: string;
+  }>;
+}
+
+const DeviceDownloads = registerPlugin<DeviceDownloadsPlugin>('DeviceDownloads');
 
 export interface DeviceSaveResult {
   savedToDevice: boolean;
@@ -17,6 +31,16 @@ export interface WhatsAppShareResult {
 export function stripDataUrlPrefix(dataUrl: string): string {
   const commaIndex = dataUrl.indexOf(',');
   return commaIndex >= 0 ? dataUrl.slice(commaIndex + 1) : dataUrl;
+}
+
+function inferMimeType(filename: string, explicitMimeType?: string): string {
+  if (explicitMimeType) return explicitMimeType;
+  const lower = filename.toLowerCase();
+  if (lower.endsWith('.json')) return 'application/json';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.pdf')) return 'application/pdf';
+  return 'application/octet-stream';
 }
 
 export function triggerWebBlobDownload(blob: Blob, filename: string): void {
@@ -48,10 +72,27 @@ export async function saveFileToDevice(options: {
   filename: string;
   blob: Blob;
   base64Data: string;
+  mimeType?: string;
 }): Promise<DeviceSaveResult> {
   const { filename, blob, base64Data } = options;
+  const mimeType = inferMimeType(filename, options.mimeType);
 
   if (Capacitor.isNativePlatform()) {
+    try {
+      const dlRes = await DeviceDownloads.saveToDownloads({
+        filename,
+        base64Data,
+        mimeType,
+      });
+      return {
+        savedToDevice: true,
+        location: dlRes.location || `Download/${dlRes.filename || filename}`,
+        uri: dlRes.uri,
+      };
+    } catch {
+      // Fall back to Capacitor Filesystem Documents or Share sheet
+    }
+
     try {
       const perm = await Filesystem.checkPermissions();
       if (perm.publicStorage !== 'granted') {

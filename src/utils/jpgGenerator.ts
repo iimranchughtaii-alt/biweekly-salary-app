@@ -100,7 +100,7 @@ export async function buildSalarySlipJpg(
   attendance: AttendanceDay[],
   summary: PayrollSummary
 ): Promise<{ blob: Blob; dataUrl: string; filename: string }> {
-  const HD_SCALE = 3; // 4320 x 3210 Ultra-HD 4K slip resolution
+  const HD_SCALE = 2; // 2880 x 2140 Ultra-sharp HD (fits cleanly inside Android 4096px GPU canvas limit)
   const width = 1440;
   const height = 1070;
   const margin = 56;
@@ -110,10 +110,7 @@ export async function buildSalarySlipJpg(
     await document.fonts.ready.catch(() => undefined);
   }
 
-  const [photoImg, sealImg] = await Promise.all([
-    loadImage(employee.photoDataUrl || ''),
-    loadImage('/src/assets/images/slip_treasury_seal_1797268232798.jpg'),
-  ]);
+  const photoImg = await loadImage(employee.photoDataUrl || '');
 
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * HD_SCALE);
@@ -133,26 +130,12 @@ export async function buildSalarySlipJpg(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle engraved treasury seal watermark & header stamp
-  if (sealImg) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.055;
-    ctx.drawImage(sealImg, width / 2 - 220, height / 2 - 210, 440, 440);
-    ctx.globalAlpha = 0.85;
-    ctx.drawImage(sealImg, width - margin - 205, 34, 82, 82);
-    ctx.restore();
-  }
-
-  // Executive double-hairline framing border
+  // Clean framing border for crisp WhatsApp & gallery display
   ctx.strokeStyle = '#94A3B8';
   ctx.lineWidth = 2;
-  ctx.strokeRect(16, 16, width - 32, height - 32);
-  ctx.strokeStyle = '#E2E8F0';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(24, 24, width - 48, height - 48);
+  ctx.strokeRect(18, 18, width - 36, height - 36);
 
-  ctx.fillStyle = '#0F172A';
+  ctx.fillStyle = '#000000';
   ctx.textBaseline = 'alphabetic';
 
   // Top Header Row
@@ -223,8 +206,8 @@ export async function buildSalarySlipJpg(
       drawTruncatedText(ctx, val, vx, rowY, lineEnd - vx - 8);
     }
 
-    ctx.strokeStyle = '#64748B';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.moveTo(vx, rowY + 9);
     ctx.lineTo(lineEnd, rowY + 9);
@@ -351,14 +334,14 @@ export async function buildSalarySlipJpg(
     ['Total:', formatHours(summary.totalHours), summary.equivalentDays.toFixed(2), true],
   ];
 
-  ctx.strokeStyle = '#0F172A';
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 2.2;
   tblRows.forEach(([c1, c2, c3, isBold], idx) => {
     ctx.strokeRect(tblX, tblY, cW[0], rH);
     ctx.strokeRect(tblX + cW[0], tblY, cW[1], rH);
     ctx.strokeRect(tblX + cW[0] + cW[1], tblY, cW[2], rH);
 
-    ctx.fillStyle = '#020617';
+    ctx.fillStyle = '#000000';
     if (idx === 0) {
       ctx.textAlign = 'center';
       ctx.font = `700 20px ${sans}`;
@@ -367,11 +350,11 @@ export async function buildSalarySlipJpg(
       ctx.fillText(c3, tblX + cW[0] + cW[1] + cW[2] / 2, tblY + rH * 0.68);
     } else {
       ctx.textAlign = 'left';
-      ctx.font = `${isBold ? '700' : '500'} 20px ${sans}`;
+      ctx.font = `${isBold ? '700' : '600'} 20px ${sans}`;
       ctx.fillText(c1, tblX + 12, tblY + rH * 0.68);
 
       ctx.textAlign = 'right';
-      ctx.font = `${isBold ? '700' : '500'} 20px ${mono}`;
+      ctx.font = `${isBold ? '700' : '600'} 20px ${mono}`;
       ctx.fillText(c2, tblX + cW[0] + cW[1] - 12, tblY + rH * 0.68);
       ctx.fillText(c3, tblX + tblW - 12, tblY + rH * 0.68);
     }
@@ -584,17 +567,17 @@ export async function buildSalarySlipJpg(
 
       // Full day column outer border
       ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2.2;
       ctx.strokeRect(cx, bandY, dayColW, bandH);
 
       // Framed inset T. IN / T. OUT sub-boxes
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1.5;
       ctx.strokeRect(cx + 4, bandY + hDay + 2, dayColW / 2 - 6, hSub - 4);
       ctx.strokeRect(cx + dayColW / 2 + 2, bandY + hDay + 2, dayColW / 2 - 6, hSub - 4);
 
       ctx.fillStyle = '#000000';
-      ctx.font = `700 14px ${sans}`;
+      ctx.font = `700 15px ${sans}`;
       ctx.fillText('T. IN', cx + dayColW * 0.25, bandY + hDay + 20);
       ctx.fillText('T. OUT', cx + dayColW * 0.75, bandY + hDay + 20);
 
@@ -634,12 +617,12 @@ export async function buildSalarySlipJpg(
           ctx.textAlign = 'center';
           ctx.font = `700 16px ${sans}`;
           ctx.fillText(workedOffLabel, cx + dayColW / 2, cellTop + 20);
-          ctx.font = `700 17px ${mono}`;
+          ctx.font = `700 18px ${mono}`;
           ctx.fillText(day.inTime || '--:--', cx + dayColW * 0.25, cellTop + 44);
           ctx.fillText(day.outTime || '--:--', cx + dayColW * 0.75, cellTop + 44);
         } else {
           ctx.fillStyle = '#000000';
-          ctx.font = `700 18px ${mono}`;
+          ctx.font = `700 19px ${mono}`;
           ctx.fillText(day.inTime || '--:--', cx + dayColW * 0.25, bandY + hDay + hSub + 36);
           ctx.fillText(day.outTime || '--:--', cx + dayColW * 0.75, bandY + hDay + hSub + 36);
         }
@@ -654,12 +637,12 @@ export async function buildSalarySlipJpg(
   const safePeriod = (config.periodId || '15DAYS').replace(/[^a-zA-Z0-9_-]/g, '_');
   const filename = `Salary_Slip_${safeEmpId}_${safePeriod}.jpg`;
 
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.98);
+  const dataUrl = canvas.toDataURL('image/jpeg', 1.0);
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (b) => (b ? resolve(b) : reject(new Error('Failed to generate JPG image'))),
       'image/jpeg',
-      0.98
+      1.0
     );
   });
 

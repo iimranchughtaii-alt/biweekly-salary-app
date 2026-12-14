@@ -43,7 +43,7 @@ export async function buildLoanLedgerJpg(
   employee: EmployeeDetails,
   ledger: LoanLedgerSummary
 ): Promise<{ blob: Blob; dataUrl: string; filename: string }> {
-  const HD_SCALE = 2.5; // 3700px+ Ultra-HD resolution
+  const HD_SCALE = 2; // 2960px+ Ultra-sharp HD (within Android 4096px GPU canvas limit)
   const width = 1480;
   const margin = 56;
   const contentW = width - margin * 2; // 1368
@@ -56,14 +56,6 @@ export async function buildLoanLedgerJpg(
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready.catch(() => undefined);
   }
-
-  const sealImg = await new Promise<HTMLImageElement | null>((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = '/src/assets/images/slip_treasury_seal_1797268232798.jpg';
-  });
 
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * HD_SCALE);
@@ -83,23 +75,10 @@ export async function buildLoanLedgerJpg(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, width, height);
 
-  if (sealImg) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.055;
-    ctx.drawImage(sealImg, width / 2 - 210, height / 2 - 210, 420, 420);
-    ctx.globalAlpha = 0.85;
-    ctx.drawImage(sealImg, width - margin - 200, 32, 80, 80);
-    ctx.restore();
-  }
-
-  // Executive double-hairline framing border
+  // Outer framing border
   ctx.strokeStyle = '#94A3B8';
   ctx.lineWidth = 2;
-  ctx.strokeRect(16, 16, width - 32, height - 32);
-  ctx.strokeStyle = '#E2E8F0';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(24, 24, width - 48, height - 48);
+  ctx.strokeRect(18, 18, width - 36, height - 36);
 
   ctx.textBaseline = 'alphabetic';
   let y = 76;
@@ -522,12 +501,12 @@ export async function buildLoanLedgerJpg(
   const safeEmpId = (employee.employeeId || 'EMP').replace(/[^a-zA-Z0-9_-]/g, '_');
   const filename = `Loan_Ledger_${safeEmpId}.jpg`;
 
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.98);
+  const dataUrl = canvas.toDataURL('image/jpeg', 1.0);
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (b) => (b ? resolve(b) : reject(new Error('Failed to generate Loan Ledger JPG'))),
       'image/jpeg',
-      0.98
+      1.0
     );
   });
 

@@ -63,11 +63,205 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Configure Multi-Version Android Display & Insets
+      - name: Configure Multi-Version Android Display, Insets & Downloads Plugin
         run: |
           node -e '
           const fs = require("fs");
-          const mainAct = "android/app/src/main/java/com/salarycalc/biweekly/MainActivity.java";
+          const path = require("path");
+          const pkgDir = "android/app/src/main/java/com/salarycalc/biweekly";
+          const mainAct = path.join(pkgDir, "MainActivity.java");
+          const dlPluginPath = path.join(pkgDir, "DeviceDownloadsPlugin.java");
+
+          if (fs.existsSync(pkgDir)) {
+            const dlPluginSrc = [
+              "package com.salarycalc.biweekly;",
+              "",
+              "import android.Manifest;",
+              "import android.content.ContentResolver;",
+              "import android.content.ContentValues;",
+              "import android.content.pm.PackageManager;",
+              "import android.database.Cursor;",
+              "import android.media.MediaScannerConnection;",
+              "import android.net.Uri;",
+              "import android.os.Build;",
+              "import android.os.Environment;",
+              "import android.provider.MediaStore;",
+              "import android.util.Base64;",
+              "import androidx.core.content.ContextCompat;",
+              "import com.getcapacitor.JSObject;",
+              "import com.getcapacitor.PermissionState;",
+              "import com.getcapacitor.Plugin;",
+              "import com.getcapacitor.PluginCall;",
+              "import com.getcapacitor.PluginMethod;",
+              "import com.getcapacitor.annotation.CapacitorPlugin;",
+              "import com.getcapacitor.annotation.Permission;",
+              "import com.getcapacitor.annotation.PermissionCallback;",
+              "import java.io.File;",
+              "import java.io.FileOutputStream;",
+              "import java.io.OutputStream;",
+              "import java.text.SimpleDateFormat;",
+              "import java.util.Date;",
+              "import java.util.Locale;",
+              "",
+              "@CapacitorPlugin(",
+              "  name = \\"DeviceDownloads\\",",
+              "  permissions = {",
+              "    @Permission(",
+              "      strings = { Manifest.permission.WRITE_EXTERNAL_STORAGE },",
+              "      alias = \\"legacyStorage\\"",
+              "    )",
+              "  }",
+              ")",
+              "public class DeviceDownloadsPlugin extends Plugin {",
+              "  @PluginMethod",
+              "  public void saveToDownloads(PluginCall call) {",
+              "    String rawName = call.getString(\\"filename\\");",
+              "    String base64Data = call.getString(\\"base64Data\\");",
+              "    String mimeType = call.getString(\\"mimeType\\", \\"application/octet-stream\\");",
+              "    if (rawName == null || rawName.trim().isEmpty() || base64Data == null) {",
+              "      call.reject(\\"Missing filename or base64Data\\");",
+              "      return;",
+              "    }",
+              "    String safeName = new File(rawName).getName();",
+              "    if (safeName.isEmpty()) {",
+              "      safeName = \\"backup.json\\";",
+              "    }",
+              "    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {",
+              "      if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {",
+              "        requestPermissionForAlias(\\"legacyStorage\\", call, \\"legacyStoragePermissionCallback\\");",
+              "        return;",
+              "      }",
+              "    }",
+              "    writeFileToDownloads(call, safeName, base64Data, mimeType);",
+              "  }",
+              "",
+              "  @PermissionCallback",
+              "  private void legacyStoragePermissionCallback(PluginCall call) {",
+              "    if (getPermissionState(\\"legacyStorage\\") == PermissionState.GRANTED) {",
+              "      String rawName = call.getString(\\"filename\\", \\"backup.json\\");",
+              "      String base64Data = call.getString(\\"base64Data\\", \\"\\");",
+              "      String mimeType = call.getString(\\"mimeType\\", \\"application/octet-stream\\");",
+              "      String safeName = new File(rawName).getName();",
+              "      writeFileToDownloads(call, safeName, base64Data, mimeType);",
+              "    } else {",
+              "      call.reject(\\"Storage permission denied\\");",
+              "    }",
+              "  }",
+              "",
+              "  private void writeFileToDownloads(PluginCall call, String filename, String base64Data, String mimeType) {",
+              "    try {",
+              "      String cleanBase64 = base64Data;",
+              "      int commaIdx = cleanBase64.indexOf(\\",\\");",
+              "      if (commaIdx >= 0) {",
+              "        cleanBase64 = cleanBase64.substring(commaIdx + 1);",
+              "      }",
+              "      byte[] bytes = Base64.decode(cleanBase64, Base64.DEFAULT);",
+              "      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {",
+              "        ContentResolver resolver = getContext().getContentResolver();",
+              "        Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;",
+              "        Uri itemUri = insertDownloadEntry(resolver, collection, filename, mimeType);",
+              "        if (itemUri == null) {",
+              "          filename = appendTimestamp(filename);",
+              "          itemUri = insertDownloadEntry(resolver, collection, filename, mimeType);",
+              "        }",
+              "        if (itemUri == null) {",
+              "          call.reject(\\"Could not create file in Downloads folder\\");",
+              "          return;",
+              "        }",
+              "        try (OutputStream out = resolver.openOutputStream(itemUri, \\"w\\")) {",
+              "          if (out == null) {",
+              "            resolver.delete(itemUri, null, null);",
+              "            call.reject(\\"Could not open Downloads output stream\\");",
+              "            return;",
+              "          }",
+              "          out.write(bytes);",
+              "          out.flush();",
+              "        } catch (Exception writeErr) {",
+              "          resolver.delete(itemUri, null, null);",
+              "          throw writeErr;",
+              "        }",
+              "        ContentValues finalizeValues = new ContentValues();",
+              "        finalizeValues.put(MediaStore.Downloads.IS_PENDING, 0);",
+              "        resolver.update(itemUri, finalizeValues, null, null);",
+              "        String finalName = resolveDisplayName(resolver, itemUri, filename);",
+              "        JSObject result = new JSObject();",
+              "        result.put(\\"uri\\", itemUri.toString());",
+              "        result.put(\\"filename\\", finalName);",
+              "        result.put(\\"location\\", \\"Download/\\" + finalName);",
+              "        call.resolve(result);",
+              "      } else {",
+              "        File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);",
+              "        if (!downloadsDir.exists() && !downloadsDir.mkdirs()) {",
+              "          call.reject(\\"Could not access Downloads folder\\");",
+              "          return;",
+              "        }",
+              "        File target = resolveNonCollidingFile(downloadsDir, filename);",
+              "        try (FileOutputStream fos = new FileOutputStream(target, false)) {",
+              "          fos.write(bytes);",
+              "          fos.flush();",
+              "        }",
+              "        MediaScannerConnection.scanFile(getContext(), new String[] { target.getAbsolutePath() }, new String[] { mimeType }, null);",
+              "        JSObject result = new JSObject();",
+              "        result.put(\\"uri\\", Uri.fromFile(target).toString());",
+              "        result.put(\\"filename\\", target.getName());",
+              "        result.put(\\"location\\", \\"Download/\\" + target.getName());",
+              "        call.resolve(result);",
+              "      }",
+              "    } catch (Exception e) {",
+              "      call.reject(\\"Failed to save to Downloads: \\" + e.getMessage(), e);",
+              "    }",
+              "  }",
+              "",
+              "  private Uri insertDownloadEntry(ContentResolver resolver, Uri collection, String displayName, String mimeType) {",
+              "    try {",
+              "      ContentValues values = new ContentValues();",
+              "      values.put(MediaStore.Downloads.DISPLAY_NAME, displayName);",
+              "      values.put(MediaStore.Downloads.MIME_TYPE, mimeType);",
+              "      values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);",
+              "      values.put(MediaStore.Downloads.IS_PENDING, 1);",
+              "      return resolver.insert(collection, values);",
+              "    } catch (Exception ignored) {",
+              "      return null;",
+              "    }",
+              "  }",
+              "",
+              "  private String resolveDisplayName(ContentResolver resolver, Uri uri, String fallback) {",
+              "    try (Cursor cursor = resolver.query(uri, new String[] { MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null)) {",
+              "      if (cursor != null && cursor.moveToFirst()) {",
+              "        String name = cursor.getString(0);",
+              "        if (name != null && !name.isEmpty()) return name;",
+              "      }",
+              "    } catch (Exception ignored) {}",
+              "    return fallback;",
+              "  }",
+              "",
+              "  private String appendTimestamp(String filename) {",
+              "    String stamp = new SimpleDateFormat(\\"HHmmss\\", Locale.US).format(new Date());",
+              "    int dot = filename.lastIndexOf(\\".\\");",
+              "    if (dot > 0) {",
+              "      return filename.substring(0, dot) + \\"_\\" + stamp + filename.substring(dot);",
+              "    }",
+              "    return filename + \\"_\\" + stamp;",
+              "  }",
+              "",
+              "  private File resolveNonCollidingFile(File dir, String filename) {",
+              "    File candidate = new File(dir, filename);",
+              "    if (!candidate.exists()) return candidate;",
+              "    int dot = filename.lastIndexOf(\\".\\");",
+              "    String base = dot > 0 ? filename.substring(0, dot) : filename;",
+              "    String ext = dot > 0 ? filename.substring(dot) : \\"\\";",
+              "    for (int i = 1; i <= 99; i++) {",
+              "      File numbered = new File(dir, base + \\" (\\" + i + \\")\\" + ext);",
+              "      if (!numbered.exists()) return numbered;",
+              "    }",
+              "    return new File(dir, appendTimestamp(filename));",
+              "  }",
+              "}",
+              ""
+            ].join("\\n");
+            fs.writeFileSync(dlPluginPath, dlPluginSrc, "utf8");
+          }
+
           if (fs.existsSync(mainAct)) {
             const javaSrc = \`package com.salarycalc.biweekly;
 
@@ -86,6 +280,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(Bundle savedInstanceState) {
+    registerPlugin(DeviceDownloadsPlugin.class);
     super.onCreate(savedInstanceState);
 
     Window window = getWindow();
@@ -132,8 +327,14 @@ public class MainActivity extends BridgeActivity {
                 /(<activity[^>]*android:name="[^"]*MainActivity"[^>]*)>/,
                 "$1\\n            android:windowSoftInputMode=\\"adjustResize\\">"
               );
-              fs.writeFileSync(manifestPath, xml, "utf8");
             }
+            if (!xml.includes("android.permission.WRITE_EXTERNAL_STORAGE")) {
+              xml = xml.replace(
+                /<application/,
+                "    <uses-permission android:name=\\"android.permission.WRITE_EXTERNAL_STORAGE\\" android:maxSdkVersion=\\"28\\" />\\n    <uses-permission android:name=\\"android.permission.READ_EXTERNAL_STORAGE\\" android:maxSdkVersion=\\"32\\" />\\n\\n    <application"
+              );
+            }
+            fs.writeFileSync(manifestPath, xml, "utf8");
           }
           '
 

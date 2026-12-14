@@ -495,10 +495,6 @@ export function usePayrollStorage() {
             remainingLoan === 0
               ? 0
               : Math.min(Number(w.salaryConfig.loanDeduction || 0), remainingLoan);
-          const hasPunchesOrSalary =
-            (w.salaryConfig.monthlySalary || 0) > 0 ||
-            (w.salaryConfig.dailyWageRate || 0) > 0 ||
-            w.attendance.some((d) => Boolean(d.inTime || d.outTime));
 
           return {
             ...w,
@@ -512,9 +508,10 @@ export function usePayrollStorage() {
               advanceDeduction: 0,
               otherDeduction: 0,
             },
-            attendance: hasPunchesOrSalary
-              ? generateHalfMonthAttendance(todayMeta.salaryMonth, todayMeta.half)
-              : createDefault15Days(),
+            attendance: generateHalfMonthAttendance(
+              todayMeta.salaryMonth,
+              todayMeta.half
+            ),
             loanHistory: nextLoanHistory,
             periodRecords: nextRecords,
             lastAutoSyncedPeriodId: todayMeta.periodId,
@@ -720,7 +717,6 @@ export function usePayrollStorage() {
       };
     }
 
-    const baseSaved = savedActiveWorkspace || activeWorkspace;
     const currentHalfSecond =
       Number(activeWorkspace.attendance[0]?.dateLabel || '01') >= 16 ||
       (activeWorkspace.salaryConfig.periodId || '').startsWith('16');
@@ -834,27 +830,16 @@ export function usePayrollStorage() {
           nextSalaryConfig.otherDeduction = 0;
         }
 
-        const hasPunchesOrSalary =
-          (baseSaved.salaryConfig.monthlySalary || 0) > 0 ||
-          (baseSaved.salaryConfig.dailyWageRate || 0) > 0 ||
-          w.attendance.some((d) => Boolean(d.inTime || d.outTime));
-
         return {
           ...w,
           salaryConfig: nextSalaryConfig,
           loanHistory: nextLoanHistory,
           periodRecords: updatedRecords,
-          attendance: hasPunchesOrSalary || preserveExistingAttendance
-            ? generateHalfMonthAttendance(
-                targetMonth,
-                targetHalf,
-                preserveExistingAttendance ? w.attendance : undefined
-              )
-            : generateHalfMonthAttendance(targetMonth, targetHalf).map((d) => ({
-                ...d,
-                inTime: '',
-                outTime: '',
-              })),
+          attendance: generateHalfMonthAttendance(
+            targetMonth,
+            targetHalf,
+            preserveExistingAttendance ? w.attendance : undefined
+          ),
           updatedAt: nowIso,
         };
       });
@@ -1048,12 +1033,18 @@ export function usePayrollStorage() {
       type: 'application/json',
     });
     const bytes = new TextEncoder().encode(jsonString);
+    const chunkSize = 0x8000;
     let binary = '';
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
     }
     const base64Data = btoa(binary);
-    return saveFileToDevice({ filename, blob, base64Data });
+    return saveFileToDevice({
+      filename,
+      blob,
+      base64Data,
+      mimeType: 'application/json',
+    });
   };
 
   const importBackupJson = (jsonText: string): boolean => {

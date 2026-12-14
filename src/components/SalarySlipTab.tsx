@@ -470,14 +470,8 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
               </div>
             </div>
 
-            <div className="flex items-start justify-end gap-2 text-right text-[11px] font-medium text-slate-800 w-[26%]">
-              <img
-                src="/src/assets/images/slip_treasury_seal_1797268232798.jpg"
-                alt="Treasury verification seal"
-                referrerPolicy="no-referrer"
-                className="h-11 w-11 shrink-0 object-contain mix-blend-multiply opacity-85"
-              />
-              <span className="pt-1">Page 1 of 1</span>
+            <div className="text-right text-[11px] font-medium text-slate-800 w-[26%]">
+              Page 1 of 1
             </div>
           </div>
 

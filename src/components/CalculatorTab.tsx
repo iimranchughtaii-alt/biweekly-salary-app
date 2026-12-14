@@ -1811,7 +1811,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                       </h3>
                       <p className="text-xs text-slate-500">
                         Export all attendance, loan deductions, slips and settings into
-                        one JSON file for safe storage.
+                        one JSON file saved directly in your Downloads folder.
                       </p>
                     </div>
 

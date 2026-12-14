@@ -181,8 +181,8 @@ export function generateHalfMonthAttendance(
         dayNumber: days.length + 1,
         dateLabel: label,
         dayType: 'working',
-        inTime: '08:00',
-        outTime: '17:00',
+        inTime: '',
+        outTime: '',
       });
     }
   }
