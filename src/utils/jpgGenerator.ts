@@ -100,18 +100,26 @@ export async function buildSalarySlipJpg(
   attendance: AttendanceDay[],
   summary: PayrollSummary
 ): Promise<{ blob: Blob; dataUrl: string; filename: string }> {
+  const HD_SCALE = 2.5; // 3600 x 2675 Full Ultra-HD resolution
   const width = 1440;
   const height = 1070;
   const margin = 56;
   const contentW = width - margin * 2; // 1328
 
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready.catch(() => undefined);
+  }
+
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = Math.round(width * HD_SCALE);
+  canvas.height = Math.round(height * HD_SCALE);
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('Canvas 2D context unavailable');
   }
+  ctx.scale(HD_SCALE, HD_SCALE);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   const sans = '"Plus Jakarta Sans", Arial, sans-serif';
   const mono = '"JetBrains Mono", "Courier New", monospace';
@@ -628,12 +636,12 @@ export async function buildSalarySlipJpg(
   const safePeriod = (config.periodId || '15DAYS').replace(/[^a-zA-Z0-9_-]/g, '_');
   const filename = `Salary_Slip_${safeEmpId}_${safePeriod}.jpg`;
 
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.98);
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (b) => (b ? resolve(b) : reject(new Error('Failed to generate JPG image'))),
       'image/jpeg',
-      0.95
+      0.98
     );
   });
 

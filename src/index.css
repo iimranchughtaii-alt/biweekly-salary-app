@@ -10,6 +10,18 @@
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
     background-color: #f3f6f5;
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  label,
+  select {
+    touch-action: manipulation;
   }
 
   .tabular-nums {
@@ -17,8 +29,19 @@
   }
 }
 
+.pt-safe {
+  padding-top: 0px;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .pb-safe {
-  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+  padding-bottom: 0.5rem;
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.5rem);
+}
+
+.pb-nav-safe {
+  padding-bottom: 6.5rem;
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
 }
 
 .day-row-cv {

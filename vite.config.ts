@@ -115,6 +115,128 @@ function disabledHmrGuardPlugin(): Plugin {
   };
 }
 
+function unwrapCssLayers(css: string): string {
+  let out = '';
+  const stack: ('unwrap' | 'keep')[] = [];
+  let i = 0;
+  const len = css.length;
+
+  while (i < len) {
+    const ch = css[i];
+
+    // Preserve comments
+    if (ch === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      if (end === -1) {
+        out += css.slice(i);
+        break;
+      }
+      out += css.slice(i, end + 2);
+      i = end + 2;
+      continue;
+    }
+
+    // Preserve strings
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      let j = i + 1;
+      while (j < len) {
+        if (css[j] === '\\') {
+          j += 2;
+          continue;
+        }
+        if (css[j] === quote) {
+          j += 1;
+          break;
+        }
+        j += 1;
+      }
+      out += css.slice(i, j);
+      i = j;
+      continue;
+    }
+
+    // Unwrap @layer statements and blocks so pre-Chrome 99 Android WebViews apply all rules
+    if (ch === '@' && css.startsWith('@layer', i)) {
+      const nextCh = css[i + 6];
+      if (nextCh === ' ' || nextCh === '\t' || nextCh === '\n' || nextCh === '{') {
+        let j = i + 6;
+        while (j < len && css[j] !== '{' && css[j] !== ';') {
+          j += 1;
+        }
+        if (css[j] === ';') {
+          i = j + 1;
+          continue;
+        }
+        if (css[j] === '{') {
+          stack.push('unwrap');
+          i = j + 1;
+          continue;
+        }
+      }
+    }
+
+    if (ch === '{') {
+      stack.push('keep');
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '}') {
+      const top = stack.pop();
+      if (top !== 'unwrap') {
+        out += ch;
+      }
+      i += 1;
+      continue;
+    }
+
+    out += ch;
+    i += 1;
+  }
+
+  return out;
+}
+
+function downlevelCssForLegacyAndroidWebView(css: string): string {
+  let result = unwrapCssLayers(css);
+  // Strip modern oklab/oklch gradient color-space modifiers so Chrome < 111 renders gradients
+  result = result.replace(
+    /(--tw-gradient-position:\s*[^;}]*?)\s+in\s+(?:oklab|oklch|lab|lch)(?:\s+(?:shorter|longer|increasing|decreasing)\s+hue)?/g,
+    '$1'
+  );
+  // Convert 4-digit #rgba and 8-digit #rrggbbaa hex colors to rgba() for Chrome < 62
+  result = result.replace(/#([0-9a-fA-F]{8})\b/g, (_m, hex: string) => {
+    const r = parseInt(hex.slice(0, 2), 16);
+    const g = parseInt(hex.slice(2, 4), 16);
+    const b = parseInt(hex.slice(4, 6), 16);
+    const a = Number((parseInt(hex.slice(6, 8), 16) / 255).toFixed(3));
+    return `rgba(${r},${g},${b},${a})`;
+  });
+  result = result.replace(/#0000\b/g, 'rgba(0,0,0,0)');
+  return result;
+}
+
+function legacyWebViewCssPlugin(): Plugin {
+  return {
+    name: 'legacy-android-webview-css',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      for (const asset of Object.values(bundle)) {
+        if (
+          asset.type === 'asset' &&
+          asset.fileName.endsWith('.css') &&
+          typeof asset.source === 'string'
+        ) {
+          asset.source = downlevelCssForLegacyAndroidWebView(asset.source);
+        }
+      }
+    },
+  };
+}
+
 export default defineConfig(() => {
   const pkgJsonPath = path.resolve(rootDirPath, 'package.json');
   const pkgVersion = fs.existsSync(pkgJsonPath)
@@ -130,6 +252,7 @@ export default defineConfig(() => {
       tailwindcss(),
       disabledHmrGuardPlugin(),
       projectFilesVirtualModulePlugin(),
+      legacyWebViewCssPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['apple-touch-icon.png', 'icon.svg'],
@@ -245,7 +368,8 @@ export default defineConfig(() => {
       ],
     },
     build: {
-      target: 'es2020',
+      target: 'es2018',
+      cssTarget: 'chrome61',
       rollupOptions: {
         output: {
           manualChunks(id) {

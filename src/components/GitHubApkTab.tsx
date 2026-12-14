@@ -61,6 +61,79 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Configure Multi-Version Android Display & Insets
+        run: |
+          node -e '
+          const fs = require("fs");
+          const mainAct = "android/app/src/main/java/com/salarycalc/biweekly/MainActivity.java";
+          if (fs.existsSync(mainAct)) {
+            const javaSrc = \`package com.salarycalc.biweekly;
+
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+  @Override
+  public void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+
+    Window window = getWindow();
+    WindowCompat.setDecorFitsSystemWindows(window, false);
+    window.getDecorView().setBackgroundColor(Color.parseColor("#F8FAFC"));
+
+    if (Build.VERSION.SDK_INT < 35) {
+      window.setStatusBarColor(Color.WHITE);
+      window.setNavigationBarColor(Color.WHITE);
+    }
+
+    WindowInsetsControllerCompat controller =
+        WindowCompat.getInsetsController(window, window.getDecorView());
+    if (controller != null) {
+      controller.setAppearanceLightStatusBars(true);
+      controller.setAppearanceLightNavigationBars(true);
+    }
+
+    View content = findViewById(android.R.id.content);
+    if (content != null) {
+      ViewCompat.setOnApplyWindowInsetsListener(content, (view, windowInsets) -> {
+        Insets insets = windowInsets.getInsets(
+            WindowInsetsCompat.Type.systemBars()
+                | WindowInsetsCompat.Type.displayCutout()
+                | WindowInsetsCompat.Type.ime()
+        );
+        view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+        return WindowInsetsCompat.CONSUMED;
+      });
+      ViewCompat.requestApplyInsets(content);
+    }
+  }
+}
+\`;
+            fs.writeFileSync(mainAct, javaSrc, "utf8");
+          }
+
+          const manifestPath = "android/app/src/main/AndroidManifest.xml";
+          if (fs.existsSync(manifestPath)) {
+            let xml = fs.readFileSync(manifestPath, "utf8");
+            if (!xml.includes("android:windowSoftInputMode")) {
+              xml = xml.replace(
+                /(<activity[^>]*android:name="[^"]*MainActivity"[^>]*)>/,
+                "$1\\n            android:windowSoftInputMode=\\"adjustResize\\">"
+              );
+              fs.writeFileSync(manifestPath, xml, "utf8");
+            }
+          }
+          '
+
       - name: Apply Custom Payroll Launcher Icons
         run: |
           node -e '

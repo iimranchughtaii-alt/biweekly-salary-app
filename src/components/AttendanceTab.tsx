@@ -286,7 +286,14 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             </h2>
             {inspectedDay && inspectedCal ? (
               <p className="font-mono text-[10px] sm:text-[11px] text-slate-500 tabular-nums truncate">
-                {inspectedCal.shortDate} ({inspectedCal.weekdayShort}) ·{' '}
+                {inspectedCal.shortDate} ({inspectedCal.weekdayShort})
+                {inspectedDay.dayType === 'holiday' ? (
+                  <>
+                    {' · '}
+                    <strong className="text-violet-700">Holiday</strong>
+                  </>
+                ) : null}
+                {' · '}
                 <strong className="text-teal-700">W {formatHours(inspectedCalc?.regularHours ?? 0)}h</strong> ·{' '}
                 <strong className="text-sky-700">L {formatHours(inspectedCalc?.leaveHours ?? 0)}h</strong> ·{' '}
                 <strong className="text-amber-700">OT {formatHours(inspectedCalc?.otHours ?? 0)}h</strong>
@@ -318,7 +325,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
           </div>
         </div>
 
-        {/* Interactive Stacked Bar SVG Chart */}
+        {/* Interactive High-HD Stacked Bar Chart */}
         {(() => {
           const maxScaleHours = Math.max(
             12,
@@ -327,28 +334,35 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               return (c?.regularHours ?? 0) + (c?.leaveHours ?? 0) + (c?.otHours ?? 0);
             })
           );
-          const chartHeight = 46;
-          const baselineY = chartHeight - (8 / maxScaleHours) * chartHeight;
+          const chartHeight = 68;
+          const baseline8Y = chartHeight - (8 / maxScaleHours) * chartHeight;
+          const baseline4Y = chartHeight - (4 / maxScaleHours) * chartHeight;
 
           return (
-            <div className="mt-2">
-              <div className="relative">
-                {/* 8h Standard Shift Reference Line */}
+            <div className="mt-2.5">
+              <div className="relative rounded-xl border border-slate-100 bg-slate-50/70 px-1.5 pt-2 pb-1.5">
+                {/* 4h & 8h Crisp Shift Reference Lines */}
                 <div
-                  style={{ top: `${baselineY}px` }}
-                  className="pointer-events-none absolute inset-x-0 flex items-center"
+                  style={{ top: `${baseline4Y + 8}px` }}
+                  className="pointer-events-none absolute inset-x-1.5 flex items-center"
+                >
+                  <div className="w-full border-t border-dotted border-slate-200" />
+                </div>
+                <div
+                  style={{ top: `${baseline8Y + 8}px` }}
+                  className="pointer-events-none absolute inset-x-1.5 flex items-center"
                 >
                   <div className="w-full border-t border-dashed border-slate-300" />
-                  <span className="ml-1 rounded bg-white px-0.5 font-mono text-[8px] font-semibold text-slate-400">
+                  <span className="ml-1 rounded bg-white/90 px-1 font-mono text-[9px] font-bold text-slate-500 shadow-xs">
                     8h
                   </span>
                 </div>
 
                 <div
-                  className="grid gap-1 sm:gap-1.5 items-end"
+                  className="relative grid gap-1 sm:gap-1.5 items-end"
                   style={{
                     gridTemplateColumns: `repeat(${attendance.length}, minmax(0, 1fr))`,
-                    height: `${chartHeight + 16}px`,
+                    height: `${chartHeight + 18}px`,
                   }}
                 >
                   {attendance.map((day) => {
@@ -363,19 +377,28 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                     const otH = (otHrs / maxScaleHours) * chartHeight;
                     const isSelected = selectedPulseDay === day.dayNumber;
                     const isAbsent = day.dayType === 'absent';
+                    const isHoliday = day.dayType === 'holiday';
+                    const hasWorkedHours = wH > 0 || lH > 0 || otH > 0;
+                    const holidayBarH = Math.round((8 / maxScaleHours) * chartHeight);
 
                     return (
                       <button
                         key={day.dayNumber}
                         type="button"
                         onClick={() => scrollToDayRow(day.dayNumber)}
-                        title={`Day ${day.dateLabel}: ${formatHours(wHrs)}h W, ${formatHours(lHrs)}h L, ${formatHours(otHrs)}h OT`}
-                        className={`group flex flex-col items-center justify-end h-full rounded-md px-0.5 transition-colors ${
-                          isSelected ? 'bg-teal-50/90 ring-1 ring-teal-500/40' : 'hover:bg-slate-50'
+                        title={`Day ${day.dateLabel}${isHoliday ? ' (Holiday)' : ''}: ${formatHours(wHrs)}h W, ${formatHours(lHrs)}h L, ${formatHours(otHrs)}h OT`}
+                        className={`group flex flex-col items-center justify-end h-full rounded-lg px-0.5 py-0.5 transition-all ${
+                          isSelected
+                            ? 'bg-teal-50 ring-1 ring-teal-600/40 shadow-xs'
+                            : 'hover:bg-white'
                         }`}
                       >
                         <div
-                          className="flex w-full max-w-[16px] flex-col-reverse overflow-hidden rounded-t bg-slate-100"
+                          className={`flex w-full max-w-[18px] flex-col-reverse overflow-hidden rounded-t-md shadow-inner ${
+                            isHoliday && !hasWorkedHours
+                              ? 'bg-violet-100/80'
+                              : 'bg-slate-200/70'
+                          }`}
                           style={{ height: `${chartHeight}px` }}
                         >
                           {wH > 0 && (
@@ -396,15 +419,26 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                               className="w-full bg-amber-500 transition-all duration-200"
                             />
                           )}
-                          {isAbsent && wH === 0 && lH === 0 && otH === 0 && (
-                            <div className="h-1.5 w-full bg-rose-500" />
+                          {isHoliday && hasWorkedHours && (
+                            <div className="h-1.5 w-full shrink-0 bg-violet-600" />
+                          )}
+                          {isHoliday && !hasWorkedHours && (
+                            <div
+                              style={{ height: `${holidayBarH}px` }}
+                              className="w-full bg-violet-600 transition-all duration-200"
+                            />
+                          )}
+                          {isAbsent && !hasWorkedHours && (
+                            <div className="h-2.5 w-full bg-rose-500" />
                           )}
                         </div>
                         <span
                           className={`mt-1 font-mono text-[9px] leading-none tabular-nums ${
                             isSelected
                               ? 'font-bold text-teal-800'
-                              : 'font-medium text-slate-500'
+                              : isHoliday
+                              ? 'font-bold text-violet-700'
+                              : 'font-medium text-slate-600'
                           }`}
                         >
                           {day.dateLabel}
@@ -415,26 +449,30 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                 </div>
               </div>
 
-              <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 text-[10px] text-slate-500">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-sm bg-teal-600" />
+              <div className="mt-2 flex items-center justify-between gap-2 px-0.5 text-[10px] font-medium text-slate-600">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-sm bg-teal-600" />
                     Work
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-sm bg-sky-500" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-sm bg-sky-500" />
                     Leave
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-sm bg-amber-500" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-sm bg-amber-500" />
                     OT
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-sm bg-rose-500" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-sm bg-violet-600" />
+                    Holiday
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-sm bg-rose-500" />
                     Absent
                   </span>
                 </div>
-                <span className="hidden sm:inline">Tap any bar to jump to day row</span>
+                <span className="hidden sm:inline text-slate-500">Tap any bar to jump to day row</span>
               </div>
             </div>
           );
@@ -561,6 +599,8 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                             day.dayType === dt.value
                               ? dt.value === 'absent'
                                 ? 'bg-rose-600 text-white shadow-sm'
+                                : dt.value === 'holiday'
+                                ? 'bg-violet-600 text-white shadow-sm'
                                 : 'bg-white text-slate-900 shadow-sm'
                               : 'text-slate-600 hover:text-slate-900'
                           }`}

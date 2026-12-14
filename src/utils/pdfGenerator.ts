@@ -201,7 +201,7 @@ export function buildSalarySlipPdf(
   doc.rect(photoX, photoY, photoW, photoH);
   if (employee.photoDataUrl && employee.photoDataUrl.startsWith('data:image')) {
     try {
-      doc.addImage(employee.photoDataUrl, 'JPEG', photoX + 0.5, photoY + 0.5, photoW - 1, photoH - 1);
+      doc.addImage(employee.photoDataUrl, 'JPEG', photoX + 0.5, photoY + 0.5, photoW - 1, photoH - 1, undefined, 'NONE');
     } catch {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.5);

@@ -250,8 +250,8 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#F3F6F5] text-slate-900 flex flex-col">
       {/* Top Navigation Bar (Desktop 3-Zone Contract + Compact Mobile Header) */}
-      <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-13 lg:h-16 max-w-7xl items-center justify-between gap-2 sm:gap-4 lg:gap-8 px-4 sm:px-6">
+      <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white pt-safe">
+        <div className="mx-auto flex min-h-[52px] lg:min-h-[64px] max-w-7xl items-center justify-between gap-2 sm:gap-4 lg:gap-8 px-3 py-1.5 sm:px-6">
           {/* Zone 1: Brand Logo + Single-line Wordmark */}
           <button
             type="button"
@@ -436,7 +436,7 @@ export default function App() {
       )}
 
       {/* Main Content Canvas */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 pt-3 pb-24 sm:px-6 sm:pt-5 lg:py-6 lg:pb-12">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 pt-3 pb-nav-safe sm:px-6 sm:pt-5 lg:py-6 lg:pb-12">
         {activeTab === 'attendance' && (
           <AttendanceTab
             salaryConfig={activeWorkspace.salaryConfig}
@@ -761,10 +761,10 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile Crisp Frosted Bottom Tab Bar (<1024px) */}
+      {/* Mobile Crisp Bottom Tab Bar (<1024px) */}
       <nav
         aria-label="Primary Mobile Navigation"
-        className="no-print fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200/90 bg-white/95 px-2 py-1.5 shadow-[0_-6px_24px_-8px_rgba(15,23,42,0.08)] backdrop-blur-lg lg:hidden pb-safe"
+        className="no-print fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white px-2 py-1.5 shadow-[0_-6px_24px_-8px_rgba(15,23,42,0.08)] lg:hidden pb-safe"
       >
         <div
           className={`grid items-center gap-1.5 ${
@@ -781,8 +781,8 @@ export default function App() {
                 onClick={() => runGuardedAction(() => setActiveTab(item.id))}
                 className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1 transition-all duration-150 active:scale-95 ${
                   active
-                    ? 'bg-gradient-to-br from-teal-700 to-emerald-700 text-white shadow-sm shadow-teal-700/20 font-semibold'
-                    : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-900'
+                    ? 'bg-teal-700 text-white shadow-sm font-semibold'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
                 <Icon

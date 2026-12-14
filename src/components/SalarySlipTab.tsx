@@ -409,7 +409,7 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
-                JPG Slip Ready ({jpgPreview.filename})
+                Full HD JPG Slip Ready ({jpgPreview.filename})
               </h3>
               <p className="text-xs text-slate-500">
                 Tap Share to WhatsApp, Download JPG, or press &amp; hold image to save to Gallery

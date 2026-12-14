@@ -578,7 +578,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                 return (
                   <div className="mt-4 flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
                     <div className="relative h-28 w-28 shrink-0">
-                      <svg viewBox="0 0 120 120" className="h-full w-full">
+                      <svg viewBox="0 0 120 120" shapeRendering="geometricPrecision" className="h-full w-full">
                         <circle
                           cx="60"
                           cy="60"
@@ -815,7 +815,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="settings-window-title"
-            className="flex max-h-[92dvh] sm:max-h-[88vh] w-full sm:max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-slate-200 bg-white shadow-2xl"
+            className="flex max-h-[90vh] sm:max-h-[88vh] w-full sm:max-w-3xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-slate-200 bg-white shadow-2xl"
           >
             {/* Sticky Modal Header + Quick Window Switcher */}
             <div className="shrink-0 border-b border-slate-200 bg-slate-950 px-5 py-4 text-white">
@@ -881,7 +881,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
             </div>
 
             {/* Scrollable Window Body */}
-            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+            <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5">
               {/* WINDOW 1: PROFILE & PAYOUT */}
               {activeWindow === 'profile' && (
                 <div className="space-y-5">
