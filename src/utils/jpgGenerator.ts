@@ -631,7 +631,7 @@ export async function buildSalarySlipJpg(
   };
 
   drawBand(attendance.slice(0, 8), y);
-  drawBand(attendance.slice(8, 15), y + bandH);
+  drawBand(attendance.slice(8, 16), y + bandH);
 
   const safeEmpId = (employee.employeeId || 'EMP').replace(/[^a-zA-Z0-9_-]/g, '_');
   const safePeriod = (config.periodId || '15DAYS').replace(/[^a-zA-Z0-9_-]/g, '_');

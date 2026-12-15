@@ -191,7 +191,7 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
   }).replace(/\//g, '-').replace(',', '');
 
   const firstRowDays = attendance.slice(0, 8);
-  const secondRowDays = attendance.slice(8, 15);
+  const secondRowDays = attendance.slice(8, 16);
   const isDailyWages = salaryConfig.employmentType === 'daily_wages';
   const bankEnabled = employee.bankAccountEnabled !== false;
   const todayMeta = getCurrentCalendarPeriodMeta();
@@ -734,7 +734,7 @@ export const SalarySlipTab: React.FC<SalarySlipTabProps> = ({
             </div>
           </div>
 
-          {/* Exact 2-Band 16-Slot Attendance Detail Table (01-08 & 09-15 + Blank 16th) */}
+          {/* Exact 2-Band 16-Slot Attendance Detail Table (01-08 & 09-16; 16th slot holds 31st day when applicable) */}
           <div className="mt-4">
             <table className="w-full table-fixed border-collapse border border-black text-[10px] font-mono tabular-nums text-black">
               {[firstRowDays, secondRowDays].map((rowDays, rIdx) => (
